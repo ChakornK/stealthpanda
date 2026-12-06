@@ -16,7 +16,7 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! The no-op WebGL behind `--experimental-features webgl`. Every call
+//! The no-op WebGL behind every `getContext('webgl')`. Every call
 //! succeeds and draws nothing: shaders compile, programs link, framebuffers
 //! are complete. Renderers that have no fallback for a null context (Skia,
 //! for Compose for Web) then run, and their accessibility trees carry the
@@ -72,7 +72,9 @@ fn Object(comptime class_name: [:0]const u8) type {
 }
 
 pub const DebugRendererInfo = struct {
-    _pad: bool = false,
+    // Factory-allocated objects need distinct addresses: two zero-sized ones
+    // would share an address, and the identity map would conflate them.
+    _anchor: bool = false,
 
     pub const UNMASKED_VENDOR_WEBGL: u32 = 0x9245;
     pub const UNMASKED_RENDERER_WEBGL: u32 = 0x9246;
@@ -505,9 +507,5 @@ pub fn Methods(comptime Self: type, comptime version: Version) type {
 
 const testing = @import("../../../testing.zig");
 test "WebApi: WebGL" {
-    try testing.htmlRunner("canvas/webgl.html", .{ .experimental_features = .{ .webgl = true } });
-}
-
-test "WebApi: WebGL disabled" {
-    try testing.htmlRunner("canvas/webgl_disabled.html", .{});
+    try testing.htmlRunner("canvas/webgl.html", .{});
 }

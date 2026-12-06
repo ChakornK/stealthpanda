@@ -89,18 +89,14 @@ fn getContext(self: *Canvas, context_type: []const u8, frame: *Frame) !?DrawingC
             break :blk .{ .@"2d" = ctx };
         }
 
-        // Null is the spec's "no WebGL", and apps that check (Three.js does)
-        // fall back. A context that only partly works is worse: pages with an
-        // error boundary above the WebGL widget catch the first missing call,
-        // reset, re-render, and loop forever. The webgl experimental feature
-        // gives a complete context that draws nothing, for renderers with no
-        // fallback (Compose for Web).
+        // A complete context that draws nothing. Null is the spec's "no
+        // WebGL", and apps that check (Three.js does) fall back; a context
+        // that only partly works is worse, since pages with an error boundary
+        // above the WebGL widget catch the first missing call, reset,
+        // re-render, and loop forever.
         const version = webglVersion(context_type) orelse return null;
-        // Counted either way: nothing is drawn
+        // Counted: nothing is drawn.
         frame.page.status.noteUnsupported(.webgl);
-        if (frame._session.experimental_features.webgl == false) {
-            return null;
-        }
         break :blk switch (version) {
             .webgl1 => .{ .webgl = try frame._factory.create(WebGLRenderingContext{ ._canvas = .{ .canvas = self } }) },
             .webgl2 => .{ .webgl2 = try frame._factory.create(WebGL2RenderingContext{ ._canvas = .{ .canvas = self } }) },

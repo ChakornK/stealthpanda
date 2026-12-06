@@ -10,11 +10,13 @@
   <iframe src="/src/browser/tests/cdp/iframe/target.html"></iframe>
   <img src="/src/browser/tests/cdp/page_status.png">
   <canvas id="c" width="10" height="10"></canvas>
+  <canvas id="d" width="10" height="10"></canvas>
   <script>
     const c = document.getElementById('c');
     c.getContext('webgl');
     c.getContext('experimental-webgl');
-    const ctx = c.getContext('2d');
+    // A canvas keeps its first context kind, so 2D needs its own.
+    const ctx = document.getElementById('d').getContext('2d');
     ctx.beginPath();
     ctx.rect(0, 0, 5, 5);
     ctx.fill();
