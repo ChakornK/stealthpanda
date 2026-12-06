@@ -253,10 +253,7 @@ fn setExtraHTTPHeaders(cmd: *CDP.Command) !void {
         if (std.ascii.eqlIgnoreCase(key, "user-agent")) {
             Config.validateUserAgent(value) catch |err| {
                 log.debug(.cdp, "network.setExtraHTTPHeaders", .{ .param = "userAgent", .value = value, .err = err });
-                try @import("log.zig").sendWarning(cmd, switch (err) {
-                    error.Reserved => "User-Agent header ignored: it must not contain Mozilla.",
-                    error.NonPrintable => "User-Agent header ignored: it contains non-printable characters.",
-                });
+                try @import("log.zig").sendWarning(cmd, "User-Agent header ignored: it contains non-printable characters.");
                 continue;
             };
         }
@@ -913,9 +910,7 @@ test "cdp.network setExtraHTTPHeaders rejects non-printable User-Agent" {
     try testing.expectEqual("hi", target.extra_headers.items[0].value);
 }
 
-test "cdp.network setExtraHTTPHeaders rejects a Mozilla User-Agent" {
-    testing.silenceLog(&.{.cdp});
-
+test "cdp.network setExtraHTTPHeaders accepts a Mozilla User-Agent" {
     var ctx = try testing.context();
     defer ctx.deinit();
 
@@ -928,7 +923,9 @@ test "cdp.network setExtraHTTPHeaders rejects a Mozilla User-Agent" {
     });
 
     const bc = &ctx.cdp().browser_context.?;
-    try testing.expectEqual((try testing.firstTarget(bc)).extra_headers.items.len, 0);
+    const target = try testing.firstTarget(bc);
+    try testing.expectEqual(target.extra_headers.items.len, 1);
+    try std.testing.expectEqualStrings("Mozilla/5.0", target.extra_headers.items[0].value);
 }
 
 test "cdp.network setExtraHTTPHeaders accepts valid User-Agent" {
@@ -947,12 +944,11 @@ test "cdp.network setExtraHTTPHeaders accepts valid User-Agent" {
     try testing.expectEqual((try testing.firstTarget(bc)).extra_headers.items.len, 1);
 }
 
-test "cdp.network setExtraHTTPHeaders rejects a Mozilla User-Agent smuggled via a colon in the key" {
+test "cdp.network setExtraHTTPHeaders rejects a header name with a colon" {
     testing.silenceLog(&.{.cdp});
 
     var ctx = try testing.context();
     defer ctx.deinit();
-
     _ = try ctx.loadBrowserContext(.{ .id = "NID-UA4", .session_id = "NESI-UA4" });
 
     // A colon in the key would desync the stored name from what lands on the

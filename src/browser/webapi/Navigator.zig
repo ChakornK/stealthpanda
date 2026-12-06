@@ -17,7 +17,6 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 const std = @import("std");
-const builtin = @import("builtin");
 
 const js = @import("../js/js.zig");
 const URL = @import("../URL.zig");
@@ -84,11 +83,7 @@ pub fn getAppCodeName(_: *const Navigator) []const u8 {
 }
 
 pub fn getAppVersion(_: *const Navigator) []const u8 {
-    return switch (builtin.target.os.tag) {
-        .macos => "5.0 (Macintosh)",
-        .windows => "5.0 (Windows)",
-        else => "5.0 (X11)",
-    };
+    return "5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36";
 }
 
 pub fn getLanguage(self: *const Navigator, exec: *const Execution) []const u8 {
@@ -117,7 +112,7 @@ fn getMaxTouchPoints(_: *const Navigator) u32 {
 }
 
 pub fn getVendor(_: *const Navigator) []const u8 {
-    return "";
+    return "Google Inc.";
 }
 
 pub fn getProduct(_: *const Navigator) []const u8 {
@@ -138,13 +133,7 @@ pub fn getGlobalPrivacyControl(_: *const Navigator) bool {
 }
 
 pub fn getPlatform(_: *const Navigator) []const u8 {
-    return switch (builtin.target.os.tag) {
-        .macos => "MacIntel",
-        .windows => "Win32",
-        .linux => "Linux x86_64",
-        .freebsd => "FreeBSD",
-        else => "Unknown",
-    };
+    return "Win32";
 }
 
 /// Returns whether Java is enabled (always false)

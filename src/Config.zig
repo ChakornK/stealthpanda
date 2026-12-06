@@ -1166,7 +1166,9 @@ pub const WaitUntil = enum {
 /// HTTP header values shared across Http and Client.
 /// Must be initialized with an allocator that outlives all HTTP connections.
 pub const HttpHeaders = struct {
-    const user_agent_base: [:0]const u8 = "Lightpanda/1.0";
+    pub const chrome_user_agent: [:0]const u8 = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36";
+
+    const user_agent_base: [:0]const u8 = chrome_user_agent;
 
     const Brand = struct {
         brand: [:0]const u8,
@@ -1178,7 +1180,9 @@ pub const HttpHeaders = struct {
     /// HTTP header and navigator.userAgentData.brands derive from this
     /// list, so the two sides cannot drift.
     pub const brands = [_]Brand{
-        .{ .brand = "Lightpanda", .version = "1", .full_version = lp.build_config.version },
+        .{ .brand = "Google Chrome", .version = "159", .full_version = "159.0.0.0" },
+        .{ .brand = "Chromium", .version = "159", .full_version = "159.0.0.0" },
+        .{ .brand = "Not_A Brand", .version = "24", .full_version = "24.0.0.0" },
     };
 
     pub const sec_ch_ua: [:0]const u8 = blk: {
@@ -1207,7 +1211,7 @@ pub const HttpHeaders = struct {
     // Document-navigation Accept value Chrome sends.
     pub const navigation_accept: [:0]const u8 = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
 
-    user_agent: [:0]const u8, // User agent value (e.g. "Lightpanda/1.0")
+    user_agent: [:0]const u8, // User agent value sent to origins
 
     proxy_bearer_header: ?[:0]const u8,
 
@@ -1522,11 +1526,13 @@ test "Config: advertiseHost preserves concrete host when not a wildcard" {
     try std.testing.expectEqualStrings("127.0.0.1", config.advertiseHost());
 }
 
-test "Config: parseArgs refuses a mozilla user-agent" {
-    log.expectLog(&.{.app});
-    const argv = [_][*:0]const u8{ "lightpanda", "fetch", "--user-agent", "mozilla/1.0" };
+test "Config: parseArgs accepts a mozilla user-agent" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const argv = [_][*:0]const u8{ "lightpanda", "fetch", "--user-agent", "mozilla/1.0", "https://example.com" };
     const proc_args: std.process.Args = .{ .vector = &argv };
-    try std.testing.expectError(error.InvalidArgument, parseArgs(std.testing.allocator, proc_args));
+    const config = try parseArgs(arena.allocator(), proc_args);
+    try std.testing.expectEqualStrings("mozilla/1.0", config.userAgent().?);
 }
 
 test "Config: parseArgs --v8-maglev-invocation-count" {
@@ -1719,9 +1725,8 @@ test "Config: parseArgs tells a url from a misspelt command" {
 }
 
 test "Config: validateUserAgent" {
-    try validateUserAgent("Lightpanda/1.0");
-    try std.testing.expectError(error.Reserved, validateUserAgent("mozilla/1.0"));
-    try std.testing.expectError(error.Reserved, validateUserAgent("Mozilla/5.0"));
+    try validateUserAgent(HttpHeaders.chrome_user_agent);
+    try validateUserAgent("Mozilla/5.0 (Windows NT 10.0)");
     try std.testing.expectError(error.NonPrintable, validateUserAgent("bad\x01ua"));
 }
 
@@ -1929,7 +1934,7 @@ fn accumulateValidator(allocator: Allocator, args: *std.process.Args.Iterator, f
 fn userAgentValidator(allocator: Allocator, args: *std.process.Args.Iterator, ua: *?[]const u8) !void {
     const str = args.next() orelse return error.MissingArgument;
     validateUserAgent(str) catch |err| {
-        log.fatal(.app, "invalid user-agent", .{ .err = err, .hint = "must be printable ASCII and can't contain Mozilla" });
+        log.fatal(.app, "invalid user-agent", .{ .err = err, .hint = "must be printable ASCII" });
         return error.InvalidArgument;
     };
 
@@ -1941,10 +1946,6 @@ pub fn validateUserAgent(ua: []const u8) !void {
         if (!std.ascii.isPrint(c)) {
             return error.NonPrintable;
         }
-    }
-
-    if (std.ascii.findIgnoreCase(ua, "mozilla") != null) {
-        return error.Reserved;
     }
 }
 

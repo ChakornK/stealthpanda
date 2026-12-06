@@ -5725,7 +5725,7 @@ test "HttpClient: Transfer.setHeader replaces by case-insensitive name" {
 
     var transfer = testTransfer(arena);
 
-    try transfer.setHeader("User-Agent", "Lightpanda/1.0", .{});
+    try transfer.setHeader("User-Agent", lp.Config.HttpHeaders.chrome_user_agent, .{});
     try transfer.setHeader("X-Twice", "a", .{});
 
     // force a duplicated value manually
@@ -5825,8 +5825,8 @@ test "HttpClient: Transfer header layering" {
 
     var transfer = testTransfer(arena);
 
-    try transfer.setHeader("User-Agent", "Lightpanda/1.0", .{});
-    try transfer.setHeader("Sec-Ch-Ua", "\"Lightpanda\";v=\"1\"", .{ .source = .fixed });
+    try transfer.setHeader("User-Agent", lp.Config.HttpHeaders.chrome_user_agent, .{});
+    try transfer.setHeader("Sec-Ch-Ua", lp.Config.HttpHeaders.sec_ch_ua, .{ .source = .fixed });
     try transfer.setHeader("If-None-Match", "\"author-etag\"", .{ .source = .author });
 
     // a lower layer never takes back a header a higher one owns
@@ -5836,15 +5836,18 @@ test "HttpClient: Transfer header layering" {
     // nothing overrides a fixed header, whatever the layer or mode
     try transfer.setHeader("sec-ch-ua", "\"Chromium\";v=\"140\"", .{ .source = .cdp });
     try transfer.appendHeader("SEC-CH-UA", "\"Chromium\";v=\"140\"", .{ .source = .author });
-    try testing.expectEqual("\"Lightpanda\";v=\"1\"", transfer.findRequestHeader("sec-ch-ua").?);
+    try testing.expectEqual(lp.Config.HttpHeaders.sec_ch_ua, transfer.findRequestHeader("sec-ch-ua").?);
 
-    // an invalid User-Agent never enters the list
-    try transfer.setHeader("user-agent", "Mozilla/5.0", .{ .source = .author });
-    try testing.expectEqual("Lightpanda/1.0", transfer.findRequestHeader("user-agent").?);
+    // a non-printable User-Agent never enters the list
+    try transfer.setHeader("user-agent", "bad\x01ua", .{ .source = .author });
+    try testing.expectEqual(
+        lp.Config.HttpHeaders.chrome_user_agent,
+        transfer.findRequestHeader("user-agent").?,
+    );
 
-    // a valid author User-Agent replaces the default
-    try transfer.setHeader("User-Agent", "MyBot/2.0", .{ .source = .author });
-    try testing.expectEqual("MyBot/2.0", transfer.findRequestHeader("user-agent").?);
+    // an author User-Agent replaces the default
+    try transfer.setHeader("User-Agent", "Mozilla/5.0", .{ .source = .author });
+    try testing.expectEqual("Mozilla/5.0", transfer.findRequestHeader("user-agent").?);
 }
 
 test "HttpClient: Fetch header overrides restore after one hop" {

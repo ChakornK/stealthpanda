@@ -528,11 +528,12 @@
       testing.expectEqual('a, b', got['x-multi']);
       testing.expectEqual(undefined, got['cookie']);
       if (testing.IS_TEST_RUNNER) {
-        // our own User-Agent and Sec-Ch-Ua win over the authored ones
-        testing.expectEqual(true, got['user-agent'].includes('Lightpanda'));
-        testing.expectEqual(false, got['user-agent'].includes('Mozilla'));
-        testing.expectEqual(true, got['sec-ch-ua'].includes('Lightpanda'));
-        testing.expectEqual(false, got['sec-ch-ua'].includes('Chromium'));
+        // the browser's own User-Agent and Sec-Ch-Ua win over the authored ones
+        testing.expectEqual(true, got['user-agent'].includes('Chrome/159.0.0.0'));
+        testing.expectEqual(
+          '"Google Chrome";v="159", "Chromium";v="159", "Not_A Brand";v="24"',
+          got['sec-ch-ua'],
+        );
       }
     });
   }

@@ -7,9 +7,8 @@
   // Navigator should be accessible from window
   testing.expectEqual(navigator, window.navigator);
   testing.expectEqual(true, navigator.userAgent.length > 0);
-  testing.diverges('our user agent names Lightpanda', () => {
-    testing.expectEqual(true, navigator.userAgent.includes('Lightpanda'));
-  });
+  testing.expectEqual(true, navigator.userAgent.includes('Chrome/159.0.0.0'));
+  testing.expectEqual(false, navigator.userAgent.includes('Lightpanda'));
   testing.expectEqual('Netscape', navigator.appName);
   testing.expectEqual(true, navigator.appVersion.startsWith('5.0 ('));
   testing.expectEqual(true, navigator.platform.length > 0);
@@ -30,9 +29,7 @@
     testing.expectEqual(4, navigator.hardwareConcurrency);
   }
   testing.expectEqual(0, navigator.maxTouchPoints);
-  testing.diverges('Chrome reports "Google Inc." as vendor', () => {
-    testing.expectEqual('', navigator.vendor);
-  });
+  testing.expectEqual('Google Inc.', navigator.vendor);
   testing.expectEqual('Gecko', navigator.product);
   testing.expectEqual(false, navigator.javaEnabled());
   testing.diverges('Chrome reports webdriver while automated; we never do', () => {
@@ -184,11 +181,9 @@
   const validUAPlatforms = ['macOS', 'Windows', 'Linux', 'FreeBSD', 'Unknown'];
   testing.expectEqual(true, validUAPlatforms.includes(navigator.userAgentData.platform));
 
-  testing.diverges('our only brand is Lightpanda', () => {
-    testing.expectEqual(1, navigator.userAgentData.brands.length);
-    testing.expectEqual('Lightpanda', navigator.userAgentData.brands[0].brand);
-    testing.expectEqual("1.1.0-", navigator.userAgentData.brands[0].version.substring(0,6));
-  });
+  testing.expectEqual(3, navigator.userAgentData.brands.length);
+  testing.expectEqual('Google Chrome', navigator.userAgentData.brands[0].brand);
+  testing.expectEqual('159.0.0.0', navigator.userAgentData.brands[0].version);
 
   testing.diverges('Chrome returns a new object on each read', () => {
     testing.expectEqual(true, navigator.userAgentData === navigator.userAgentData);
@@ -198,9 +193,7 @@
   testing.expectEqual(false, json.mobile);
   testing.expectEqual(navigator.userAgentData.platform, json.platform);
   testing.expectEqual(true, Array.isArray(json.brands));
-  testing.diverges('our only brand is Lightpanda', () => {
-    testing.expectEqual('Lightpanda', json.brands[0].brand);
-  });
+  testing.expectEqual('Google Chrome', json.brands[0].brand);
 </script>
 
 <script id=userAgentData_highEntropy type=module>
@@ -216,10 +209,8 @@
       testing.expectEqual(navigator.userAgentData.platform, v.platform);
       testing.expectEqual(true, Array.isArray(v.brands));
       testing.expectEqual(true, Array.isArray(v.fullVersionList));
-      testing.diverges('our only brand is Lightpanda', () => {
-        testing.expectEqual('Lightpanda', v.fullVersionList[0].brand);
-        testing.expectEqual('1.1.0-', v.uaFullVersion.substring(0,6));
-      });
+      testing.expectEqual('Google Chrome', v.fullVersionList[0].brand);
+      testing.expectEqual('159.0.0.0', v.uaFullVersion);
       testing.expectEqual(false, v.wow64);
       testing.expectEqual(true, Array.isArray(v.formFactors));
       testing.expectEqual('Desktop', v.formFactors[0]);
