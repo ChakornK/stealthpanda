@@ -353,6 +353,14 @@
       testing.expectEqual(0, r.storage_usage);
       testing.expectTrue(r.storage_quota > 0);
 
+      // NetworkInformation
+      testing.expectEqual(true, r.has_connection);
+      testing.expectEqual(true, r.connection_is_target);
+      testing.expectEqual('4g', r.connection_effective_type);
+      testing.expectEqual(50, r.connection_rtt);
+      testing.expectEqual(10, r.connection_downlink);
+      testing.expectEqual(false, r.connection_save_data);
+
       // NavigatorUAData
       testing.expectEqual(true, r.has_ua_data);
       testing.expectTrue(typeof r.ua_high_entropy_arch === 'string');
@@ -363,6 +371,9 @@
       testing.expectEqual(true, r.no_model_context);
       testing.expectEqual(true, r.no_send_beacon);
       testing.expectEqual(true, r.no_cookie_enabled);
+      // Chrome's WorkerNavigator has neither of these.
+      testing.expectEqual(true, r.no_vendor);
+      testing.expectEqual(true, r.no_global_privacy_control);
     });
   }
 </script>

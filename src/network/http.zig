@@ -507,8 +507,9 @@ pub const Connection = struct {
 
         // compression, don't remove this. CloudFront will send gzip content
         // even if we don't support it, and then it won't be decompressed.
-        // empty string means: use whatever's available
-        try libcurl.curl_easy_setopt(self._easy, .accept_encoding, "");
+        // Chrome's exact list, which libcurl decodes because zlib, brotli and
+        // zstd are linked.
+        try libcurl.curl_easy_setopt(self._easy, .accept_encoding, Config.HttpHeaders.accept_encoding.ptr);
 
         if (comptime lp.IS_TEST) {
             try libcurl.curl_easy_setopt(self._easy, .connect_to, test_connect_to);

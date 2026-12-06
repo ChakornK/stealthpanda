@@ -40,13 +40,9 @@
 
   testing.expectEqual(null, navigator.doNotTrack);
 
-  // GPC must default to false — per https://w3c.github.io/gpc/#javascript-property
-  // the signal reflects an explicit user preference (Firefox defaults to false;
-  // Chrome doesn't expose the property at all). A true default makes
-  // GPC-compliant consent managers reject-all and skip their consent UI.
-  testing.diverges("Chrome doesn't expose globalPrivacyControl", () => {
-    testing.expectEqual(false, navigator.globalPrivacyControl);
-  });
+  // Chrome doesn't expose GPC without a flag.
+  testing.expectEqual(undefined, navigator.globalPrivacyControl);
+  testing.expectEqual(false, 'globalPrivacyControl' in Navigator.prototype);
 
   // Every Navigator attribute must be a native accessor on the prototype
   function expectNativeAccessor(name) {
@@ -60,14 +56,11 @@
     'userAgent', 'appName', 'appCodeName', 'appVersion', 'platform',
     'language', 'languages', 'onLine', 'cookieEnabled', 'hardwareConcurrency',
     'deviceMemory', 'maxTouchPoints', 'vendor', 'product', 'productSub',
-    'vendorSub', 'webdriver',
+    'vendorSub', 'webdriver', 'connection',
     'plugins', 'mimeTypes', 'pdfViewerEnabled', 'doNotTrack',
   ]) {
     expectNativeAccessor(name);
   }
-  testing.diverges("Chrome doesn't expose globalPrivacyControl", () => {
-    expectNativeAccessor('globalPrivacyControl');
-  });
 </script>
 
 <script id=navigator_plugins_named_presence>
@@ -98,6 +91,16 @@
   testing.expectEqual('application/pdf', navigator.plugins[0].item(0).type);
   testing.expectEqual('text/pdf', navigator.plugins[0].item(1).type);
   testing.expectEqual(navigator.plugins[0], navigator.plugins[0].item(0).enabledPlugin);
+  testing.expectEqual(navigator.plugins[0], navigator.plugins[0].item(1).enabledPlugin);
+
+  // A plugin exposes its MIME types by name too, as own named properties.
+  testing.expectEqual(navigator.plugins[0].item(0), navigator.plugins[0].namedItem('application/pdf'));
+  testing.expectEqual(navigator.plugins[0].item(1), navigator.plugins[0].namedItem('text/pdf'));
+  testing.expectEqual(null, navigator.plugins[0].namedItem('anything'));
+  testing.expectEqual(true, 'application/pdf' in navigator.plugins[0]);
+  testing.expectEqual(true, Object.hasOwn(navigator.plugins[0], 'application/pdf'));
+  testing.expectEqual('application/pdf', navigator.plugins[0]['application/pdf'].type);
+  testing.expectEqual(navigator.plugins[1], navigator.plugins[1].item(0).enabledPlugin);
   navigator.plugins.refresh();
 </script>
 
@@ -116,7 +119,9 @@
   testing.expectEqual('pdf', navigator.mimeTypes[0].suffixes);
   testing.expectEqual(navigator.plugins[0], navigator.mimeTypes[0].enabledPlugin);
   testing.expectEqual(navigator.plugins[0], navigator.mimeTypes[1].enabledPlugin);
-  testing.expectEqual(navigator.plugins[0].item(1), navigator.mimeTypes[1]);
+  // Chrome's array owns its MimeType objects; a plugin's are separate objects.
+  testing.expectEqual(true, navigator.plugins[0].item(0) !== navigator.mimeTypes[0]);
+  testing.expectEqual(true, navigator.plugins[0].item(1) !== navigator.mimeTypes[1]);
 
   // Scripts that fingerprint the browser count its keys.
   testing.expectEqual(0, Object.keys(navigator.mimeTypes).length);
@@ -130,16 +135,26 @@
   testing.expectEqual('object', typeof window.chrome);
   testing.expectEqual('function', typeof chrome.csi);
   testing.expectEqual('function', typeof chrome.loadTimes);
-  testing.expectEqual('object', typeof chrome.csi());
-  testing.expectEqual('number', typeof chrome.csi().pageT);
-  testing.expectEqual('object', typeof chrome.loadTimes());
-  testing.expectEqual('string', typeof chrome.loadTimes().connectionInfo);
-  testing.expectEqual('object', typeof chrome.runtime);
-  testing.expectEqual('function', typeof chrome.runtime.connect);
-  testing.expectEqual('function', typeof chrome.runtime.sendMessage);
+  testing.expectEqual(chrome, window.chrome);
+  const csi = chrome.csi();
+  testing.expectEqual('object', typeof csi);
+  testing.expectEqual('number', typeof csi.pageT);
+  testing.expectEqual(true, csi.pageT >= 0);
+  testing.expectEqual(0, csi.onloadT);
+  testing.expectEqual(true, csi.startE > 0);
+  const loadTimes = chrome.loadTimes();
+  testing.expectEqual('object', typeof loadTimes);
+  testing.expectEqual('string', typeof loadTimes.connectionInfo);
+  testing.expectEqual(0, loadTimes.finishLoadTime);
+  testing.expectEqual('Other', loadTimes.navigationType);
+  // A page without extensions has no runtime namespace.
+  testing.expectEqual('undefined', typeof chrome.runtime);
   testing.expectEqual('object', typeof chrome.app);
   testing.expectEqual(false, chrome.app.isInstalled);
-  testing.expectEqual('function', typeof chrome.app.getDetails);
+  testing.expectEqual(false, chrome.app.getIsInstalled());
+  testing.expectEqual(null, chrome.app.getDetails());
+  testing.expectEqual(undefined, chrome.app.installState());
+  testing.expectEqual('cannot_run', chrome.app.runningState());
 </script>
 
 <script id=navigator_native_descriptor_walk>
@@ -220,6 +235,10 @@
   testing.expectEqual(3, navigator.userAgentData.brands.length);
   testing.expectEqual('Google Chrome', navigator.userAgentData.brands[0].brand);
   testing.expectEqual('159', navigator.userAgentData.brands[0].version);
+  testing.expectEqual('Not/A)Brand', navigator.userAgentData.brands[1].brand);
+  testing.expectEqual('8', navigator.userAgentData.brands[1].version);
+  testing.expectEqual('Chromium', navigator.userAgentData.brands[2].brand);
+  testing.expectEqual('159', navigator.userAgentData.brands[2].version);
 
   testing.diverges('Chrome returns a new object on each read', () => {
     testing.expectEqual(true, navigator.userAgentData === navigator.userAgentData);
@@ -230,6 +249,22 @@
   testing.expectEqual(navigator.userAgentData.platform, json.platform);
   testing.expectEqual(true, Array.isArray(json.brands));
   testing.expectEqual('Google Chrome', json.brands[0].brand);
+</script>
+
+<script id=navigator_connection>
+  testing.expectEqual(true, navigator.connection instanceof NetworkInformation);
+  testing.expectEqual(navigator.connection, navigator.connection);
+  testing.expectEqual('4g', navigator.connection.effectiveType);
+  testing.expectEqual(50, navigator.connection.rtt);
+  testing.expectEqual(10, navigator.connection.downlink);
+  testing.expectEqual(false, navigator.connection.saveData);
+  testing.expectEqual(null, navigator.connection.onchange);
+
+  for (const name of ['effectiveType', 'rtt', 'downlink', 'saveData', 'onchange']) {
+    const desc = Object.getOwnPropertyDescriptor(NetworkInformation.prototype, name);
+    testing.expectEqual('function', typeof desc.get);
+    testing.expectEqual(undefined, Object.getOwnPropertyDescriptor(navigator.connection, name));
+  }
 </script>
 
 <script id=userAgentData_highEntropy type=module>
@@ -248,8 +283,12 @@
       testing.expectEqual('159', v.brands[0].version);
       testing.expectEqual(true, Array.isArray(v.fullVersionList));
       testing.expectEqual('Google Chrome', v.fullVersionList[0].brand);
-      testing.expectEqual('159.0.0.0', v.fullVersionList[0].version);
-      testing.expectEqual('159.0.0.0', v.uaFullVersion);
+      testing.expectEqual('159.0.8154.59', v.fullVersionList[0].version);
+      testing.expectEqual('Not/A)Brand', v.fullVersionList[1].brand);
+      testing.expectEqual('8.0.0.0', v.fullVersionList[1].version);
+      testing.expectEqual('Chromium', v.fullVersionList[2].brand);
+      testing.expectEqual('159.0.8154.59', v.fullVersionList[2].version);
+      testing.expectEqual('159.0.8154.59', v.uaFullVersion);
       testing.expectEqual('10.0.0', v.platformVersion);
       testing.expectEqual('x86', v.architecture);
       testing.expectEqual('64', v.bitness);

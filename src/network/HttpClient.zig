@@ -498,9 +498,9 @@ pub fn baselineHeaders(self: *const Client) [5]Transfer.RequestHeader {
     return .{
         .{ .name = "User-Agent", .value = self.getUserAgent() },
         // The low-entropy client hints Chrome sends on every request.
-        .{ .name = "Sec-Ch-Ua", .value = lp.Config.HttpHeaders.sec_ch_ua, .source = .fixed },
-        .{ .name = "Sec-Ch-Ua-Mobile", .value = "?0", .source = .fixed },
-        .{ .name = "Sec-Ch-Ua-Platform", .value = "\"Windows\"", .source = .fixed },
+        .{ .name = "sec-ch-ua", .value = lp.Config.HttpHeaders.sec_ch_ua, .source = .fixed },
+        .{ .name = "sec-ch-ua-mobile", .value = "?0", .source = .fixed },
+        .{ .name = "sec-ch-ua-platform", .value = "\"Windows\"", .source = .fixed },
         // Omitting Accept-Language triggers bot-protection on some CDNs
         // (Akamai) when Accept-Encoding is present.
         .{ .name = "Accept-Language", .value = self.getAcceptLanguage() },
@@ -1281,6 +1281,12 @@ pub fn setFetchMetadataHeaders(transfer: *Transfer, dest: []const u8) !void {
     else
         .forRequest(req);
     transfer._fetch_site = site;
+
+    // Chrome asks insecure navigations to upgrade, including navigations from
+    // an http document. Fixed so a page can't rewrite it.
+    if (req.request_mode == .navigate) {
+        try transfer.setHeader("Upgrade-Insecure-Requests", "1", .{ .source = .fixed });
+    }
 
     if (URL.isPotentiallyTrustworthy(req.url) == false) {
         var i: usize = 0;
@@ -4437,6 +4443,10 @@ pub const Transfer = struct {
 
     // The client's baseline headers, added to every request at creation.
     fn seedHeaders(self: *Transfer) !void {
+        // Chrome keeps HTTP/1.1 connections alive. WebSocket isn't a Transfer
+        // and sets its own Connection header during the upgrade.
+        try self.addHeader("Connection", "keep-alive", .{ .source = .fixed });
+
         for (self.client.baselineHeaders()) |hdr| {
             try self.addHeader(hdr.name, hdr.value, .{ .source = hdr.source });
         }
@@ -6579,6 +6589,7 @@ test "HttpClient: fetch metadata headers" {
         try testing.expectEqual("navigate", transfer.findRequestHeader("sec-fetch-mode").?);
         try testing.expectEqual("?1", transfer.findRequestHeader("sec-fetch-user").?);
         try testing.expectEqual("document", transfer.findRequestHeader("sec-fetch-dest").?);
+        try testing.expectEqual("1", transfer.findRequestHeader("upgrade-insecure-requests").?);
 
         // none sticks across redirects
         transfer.req.url = "https://b.test/";
@@ -6612,6 +6623,7 @@ test "HttpClient: fetch metadata headers" {
         try testing.expectEqual("no-cors", transfer.findRequestHeader("sec-fetch-mode").?);
         try testing.expectEqual(null, transfer.findRequestHeader("sec-fetch-user"));
         try testing.expectEqual("image", transfer.findRequestHeader("sec-fetch-dest").?);
+        try testing.expectEqual(null, transfer.findRequestHeader("upgrade-insecure-requests"));
 
         // an insecure hop drops them
         transfer.req.url = "http://a.test/";

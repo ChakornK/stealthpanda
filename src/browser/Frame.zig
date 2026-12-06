@@ -54,6 +54,7 @@ const Document = @import("webapi/Document.zig");
 const ShadowRoot = @import("webapi/ShadowRoot.zig");
 const Performance = @import("webapi/Performance.zig");
 const Screen = @import("webapi/Screen.zig");
+const Chrome = @import("webapi/Chrome.zig");
 const VisualViewport = @import("webapi/VisualViewport.zig");
 const AbstractRange = @import("webapi/AbstractRange.zig");
 const DOMNodeIterator = @import("webapi/DOMNodeIterator.zig");
@@ -422,6 +423,7 @@ pub fn init(self: *Frame, frame_id: u32, page: *Page, opts: InitOpts) !void {
         ._history = .{ ._frame = undefined },
         ._performance = try .init(factory, page_arena),
         ._screen = screen,
+        ._chrome = Chrome.init(),
         ._visual_viewport = visual_viewport,
         ._cross_origin_wrapper = undefined,
     };

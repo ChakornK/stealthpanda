@@ -28,12 +28,20 @@ pub fn registerTypes() []const type {
 
 const MimeTypeArray = @This();
 
-// Navigator binds this to its plugin array, so a MIME type's enabledPlugin
-// is the same Plugin object navigator.plugins exposes.
-_plugins: ?*PluginArray = null,
+// Keeps the array's identity map anchor distinct from its embedded MIME
+// objects, whose first pointer would otherwise equal its own address.
+_anchor: u128 = 0,
+
+// Chrome gives the array its own MimeType objects, separate from the ones each
+// Plugin exposes. Navigator binds the array so both report the PDF viewer as
+// their enabled plugin.
+_application_pdf: PluginArray.MimeType = .{ ._type = "application/pdf" },
+_text_pdf: PluginArray.MimeType = .{ ._type = "text/pdf" },
 
 pub fn bind(self: *MimeTypeArray, plugins: *PluginArray) void {
-    self._plugins = plugins;
+    const pdf_viewer = plugins.getAtIndex(0) orelse return;
+    self._application_pdf._enabled_plugin = pdf_viewer;
+    self._text_pdf._enabled_plugin = pdf_viewer;
 }
 
 pub fn getLength(_: *const MimeTypeArray) u32 {
@@ -41,10 +49,11 @@ pub fn getLength(_: *const MimeTypeArray) u32 {
 }
 
 pub fn getAtIndex(self: *const MimeTypeArray, index: usize) ?*PluginArray.MimeType {
-    if (self._plugins) |plugins| {
-        return plugins.mimeTypeAt(index);
-    }
-    return null;
+    return switch (index) {
+        0 => @constCast(&self._application_pdf),
+        1 => @constCast(&self._text_pdf),
+        else => null,
+    };
 }
 
 pub fn getByName(self: *const MimeTypeArray, name: []const u8) ?*PluginArray.MimeType {

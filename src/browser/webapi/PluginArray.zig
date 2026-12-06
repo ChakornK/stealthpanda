@@ -27,8 +27,8 @@ pub fn registerTypes() []const type {
 
 const PluginArray = @This();
 
-// Keeps the array's identity map anchor distinct from its embedded
-// plugins, whose pointers would otherwise equal its own address.
+// Keeps the array's identity map anchor distinct from its embedded plugins,
+// whose pointers would otherwise equal its own address.
 _anchor: u128 = 0,
 
 // The PDF viewer entries Chrome exposes on every desktop build.
@@ -58,10 +58,6 @@ pub fn getByName(self: *const PluginArray, name: []const u8) ?*Plugin {
         }
     }
     return null;
-}
-
-pub fn mimeTypeAt(self: *const PluginArray, index: usize) ?*MimeType {
-    return self._plugins[0].mimeAt(index);
 }
 
 pub fn refresh(_: *const PluginArray) void {}
@@ -110,6 +106,10 @@ const Plugin = struct {
         return self.filename;
     }
 
+    pub fn getLength(_: *const Plugin) u32 {
+        return 2;
+    }
+
     pub fn getItem(self: *const Plugin, index: i32) ?*MimeType {
         if (index < 0) {
             return null;
@@ -119,6 +119,23 @@ const Plugin = struct {
 
     pub fn getAtIndex(self: *const Plugin, index: usize) ?*MimeType {
         return self.mimeAt(index);
+    }
+
+    pub fn getMimeTypeByName(self: *const Plugin, name: []const u8) ?*MimeType {
+        if (std.mem.eql(u8, name, "application/pdf")) {
+            return self.mimeAt(0);
+        }
+        if (std.mem.eql(u8, name, "text/pdf")) {
+            return self.mimeAt(1);
+        }
+        return null;
+    }
+
+    fn hasMimeType(self: *const Plugin, name: []const u8) !u32 {
+        if (self.getMimeTypeByName(name) == null) {
+            return error.NotHandled;
+        }
+        return js.v8.None;
     }
 
     pub const JsApi = struct {
@@ -132,14 +149,20 @@ const Plugin = struct {
         pub const name = bridge.accessor(Plugin.getName, null, .{});
         pub const description = bridge.accessor(Plugin.getDescription, null, .{});
         pub const filename = bridge.accessor(Plugin.getFilename, null, .{});
-        pub const length = bridge.property(2, .{ .template = false });
+        pub const length = bridge.accessor(Plugin.getLength, null, .{});
         pub const item = bridge.function(Plugin.getItem, .{});
+        pub const namedItem = bridge.function(Plugin.getMimeTypeByName, .{});
         pub const @"[int]" = bridge.indexed(Plugin.getAtIndex, null, .{ .null_as_undefined = true });
+        pub const @"[str]" = bridge.namedIndexed(Plugin.getMimeTypeByName, null, null, null, Plugin.hasMimeType, .{ .null_as_undefined = true });
     };
 };
 
 pub const MimeType = struct {
     _type: []const u8,
+    // A plugin's own MIME type finds its plugin from the field address. The
+    // MimeTypeArray's MIME types aren't plugin fields, so binding points them
+    // at the first plugin, as Chrome does.
+    _enabled_plugin: ?*Plugin = null,
 
     pub fn getType(self: *const MimeType) []const u8 {
         return self._type;
@@ -154,6 +177,9 @@ pub const MimeType = struct {
     }
 
     pub fn getEnabledPlugin(self: *const MimeType) *Plugin {
+        if (self._enabled_plugin) |plugin| {
+            return plugin;
+        }
         if (std.mem.eql(u8, self._type, "text/pdf")) {
             return @constCast(@fieldParentPtr("_mime_text_pdf", self));
         }

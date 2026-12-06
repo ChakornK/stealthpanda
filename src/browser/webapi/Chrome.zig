@@ -21,20 +21,19 @@ const js = @import("../js/js.zig");
 const Execution = js.Execution;
 
 pub fn registerTypes() []const type {
-    return &.{ Chrome, ChromeRuntime, ChromeApp };
+    return &.{ Chrome, ChromeApp };
 }
 
 const Chrome = @This();
 
-// Keeps the namespace's identity map anchor distinct from its embedded
-// objects, whose pointers would otherwise equal its own address.
+// Keeps the namespace's identity map anchor distinct from its embedded app,
+// whose pointer would otherwise equal its own address.
 _anchor: u128 = 0,
 _created_at: u64 = 0,
-_runtime: ChromeRuntime = .{},
 _app: ChromeApp = .{},
 
-pub fn getRuntime(self: *Chrome) *ChromeRuntime {
-    return &self._runtime;
+pub fn init() Chrome {
+    return .{ ._created_at = lp.datetime.milliTimestamp(.real) };
 }
 
 pub fn getApp(self: *Chrome) *ChromeApp {
@@ -51,10 +50,12 @@ pub fn csi(self: *Chrome, exec: *const Execution) !js.Object {
     self.ensureCreatedAt();
     const local = exec.js.local.?;
     const now = lp.datetime.milliTimestamp(.real);
+    const elapsed = if (now > self._created_at) now - self._created_at else 0;
     const result = local.newObject();
-    _ = try result.set("onloadT", @as(f64, @floatFromInt(self._created_at)), .{});
+    // Page scripts run before the load event, when Chrome still reports 0.
+    _ = try result.set("onloadT", @as(f64, 0), .{});
     _ = try result.set("startE", @as(f64, @floatFromInt(self._created_at)), .{});
-    _ = try result.set("pageT", @as(f64, @floatFromInt(now - self._created_at)), .{});
+    _ = try result.set("pageT", @as(f64, @floatFromInt(elapsed)), .{});
     _ = try result.set("tran", @as(u32, 15), .{});
     return result;
 }
@@ -63,14 +64,14 @@ pub fn loadTimes(self: *Chrome, exec: *const Execution) !js.Object {
     self.ensureCreatedAt();
     const local = exec.js.local.?;
     const requested = @as(f64, @floatFromInt(self._created_at)) / 1000.0;
-    const now = @as(f64, @floatFromInt(lp.datetime.milliTimestamp(.real))) / 1000.0;
     const result = local.newObject();
     _ = try result.set("requestTime", requested, .{});
     _ = try result.set("startLoadTime", requested, .{});
     _ = try result.set("commitLoadTime", requested, .{});
-    _ = try result.set("finishDocumentLoadTime", now, .{});
-    _ = try result.set("finishLoadTime", now, .{});
-    _ = try result.set("firstPaintTime", now, .{});
+    // The load and paint events haven't run while document scripts execute.
+    _ = try result.set("finishDocumentLoadTime", @as(f64, 0), .{});
+    _ = try result.set("finishLoadTime", @as(f64, 0), .{});
+    _ = try result.set("firstPaintTime", @as(f64, 0), .{});
     _ = try result.set("firstPaintAfterLoadTime", @as(f64, 0), .{});
     _ = try result.set("navigationType", "Other", .{});
     _ = try result.set("wasFetchedViaSpdy", true, .{});
@@ -89,39 +90,16 @@ pub const JsApi = struct {
         pub var class_id: bridge.ClassId = undefined;
     };
 
-    pub const runtime = bridge.accessor(Chrome.getRuntime, null, .{});
     pub const app = bridge.accessor(Chrome.getApp, null, .{});
     pub const csi = bridge.function(Chrome.csi, .{});
     pub const loadTimes = bridge.function(Chrome.loadTimes, .{});
 };
 
-const ChromeRuntime = struct {
-    // Keeps the object's address distinct from a sibling's: two zero-sized
-    // embedded objects at one offset would share an address in the identity
-    // map and be handed the same wrapper.
-    _anchor: bool = false,
-
-    pub fn connect(_: *const ChromeRuntime) void {}
-    pub fn sendMessage(_: *const ChromeRuntime) void {}
-
-    pub const JsApi = struct {
-        pub const bridge = js.Bridge(ChromeRuntime);
-
-        pub const Meta = struct {
-            pub const name = "ChromeRuntime";
-            pub var class_id: bridge.ClassId = undefined;
-        };
-
-        pub const connect = bridge.function(ChromeRuntime.connect, .{ .noop = true });
-        pub const sendMessage = bridge.function(ChromeRuntime.sendMessage, .{ .noop = true });
-        pub const id = bridge.property(null, .{ .template = false });
-    };
-};
-
+// A web page without an installed extension has no chrome.runtime, only the
+// app namespace Chrome keeps for legacy pages.
 const ChromeApp = struct {
-    // Keeps the object's address distinct from a sibling's: two zero-sized
-    // embedded objects at one offset would share an address in the identity
-    // map and be handed the same wrapper.
+    // Keeps the app's address distinct from the namespace's: the identity map
+    // would otherwise hand out the chrome wrapper for the app.
     _anchor: bool = false,
 
     pub fn getDetails(_: *const ChromeApp) ?bool {
@@ -130,6 +108,12 @@ const ChromeApp = struct {
 
     pub fn getIsInstalled(_: *const ChromeApp) bool {
         return false;
+    }
+
+    pub fn installState(_: *const ChromeApp) void {}
+
+    pub fn runningState(_: *const ChromeApp) []const u8 {
+        return "cannot_run";
     }
 
     pub const JsApi = struct {
@@ -143,5 +127,7 @@ const ChromeApp = struct {
         pub const isInstalled = bridge.property(false, .{ .template = false });
         pub const getDetails = bridge.function(ChromeApp.getDetails, .{});
         pub const getIsInstalled = bridge.function(ChromeApp.getIsInstalled, .{});
+        pub const installState = bridge.function(ChromeApp.installState, .{});
+        pub const runningState = bridge.function(ChromeApp.runningState, .{});
     };
 };
