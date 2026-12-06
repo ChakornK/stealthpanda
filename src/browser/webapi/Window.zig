@@ -273,7 +273,7 @@ fn getNavigator(self: *Window) *Navigator {
     return &self._navigator;
 }
 
-fn getChrome(self: *Window) *Chrome {
+pub fn getChrome(self: *Window) *Chrome {
     return &self._chrome;
 }
 
@@ -1218,7 +1218,6 @@ pub const JsApi = struct {
     pub const window = bridge.accessor(Window.getWindow, null, .{});
     pub const parent = bridge.accessor(Window.getParent, Window.setParent, .{});
     pub const navigator = bridge.accessor(Window.getNavigator, null, .{});
-    pub const chrome = bridge.accessor(Window.getChrome, null, .{});
     pub const scheduler = bridge.accessor(Window.getScheduler, null, .{});
     pub const screen = bridge.accessor(Window.getScreen, Window.setScreen, .{});
     pub const visualViewport = bridge.accessor(Window.getVisualViewport, Window.setVisualViewport, .{});

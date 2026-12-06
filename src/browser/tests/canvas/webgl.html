@@ -94,8 +94,9 @@
   testing.expectTrue(gl.getParameter(gl.VIEWPORT) instanceof Int32Array);
   testing.expectEqual(null, gl.getParameter(gl.ARRAY_BUFFER_BINDING));
   testing.expectEqual(23, gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT).precision);
-  testing.expectEqual(1, gl.getSupportedExtensions().length);
-  testing.expectEqual('WEBGL_debug_renderer_info', gl.getSupportedExtensions()[0]);
+  testing.expectEqual(35, gl.getSupportedExtensions().length);
+  testing.expectEqual('ANGLE_instanced_arrays', gl.getSupportedExtensions()[0]);
+  testing.expectEqual('WEBGL_polygon_mode', gl.getSupportedExtensions()[34]);
   const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
   testing.expectEqual(0x9245, debugInfo.UNMASKED_VENDOR_WEBGL);
   testing.expectEqual(0x9246, debugInfo.UNMASKED_RENDERER_WEBGL);

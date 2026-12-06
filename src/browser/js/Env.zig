@@ -422,6 +422,33 @@ fn _createContext(self: *Env, global: anytype, params: ContextParams) !*Context 
         gop.value_ptr.* = global_global;
     }
 
+    // `chrome` is Chrome's own data property on the window, not a Window
+    // prototype accessor. Install it before any page script runs.
+    if (comptime is_frame) {
+        const local = js.Local{
+            .ctx = context,
+            .isolate = isolate,
+            .handle = v8_context,
+            .call_arena = params.call_arena,
+        };
+        // A reused Window keeps the Chrome and ChromeApp addresses across an
+        // iframe or popup navigation, while the identity map still holds
+        // wrappers from the destroyed context. Drop those entries so this
+        // context gets fresh wrappers.
+        inline for (.{ global.window.getChrome(), global.window.getChrome().getApp() }) |value| {
+            if (params.identity.identity_map.fetchRemove(js.Identity.keyOf(value))) |kv| {
+                var old = kv.value;
+                v8.v8__Global__Reset(&old);
+            }
+        }
+        const chrome = try local.mapZigInstanceToJs(null, global.window.getChrome());
+        var window_obj = js.Object{ .local = &local, .handle = global_obj };
+        const defined = window_obj.defineOwnProperty("chrome", chrome.toValue(), 0) orelse return error.JsException;
+        if (defined == false) {
+            return error.FailedToDefineWindowChrome;
+        }
+    }
+
     // Store a pointer to our context inside the v8 context so that, given
     // a v8 context, we can get our context out
     v8.v8__Context__SetAlignedPointerInEmbedderData(v8_context, 1, @ptrCast(context));

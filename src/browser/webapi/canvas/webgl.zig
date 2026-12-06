@@ -255,7 +255,77 @@ pub fn Methods(comptime Self: type, comptime version: Version) type {
             .webgl1 => "WebGL GLSL ES 1.0 (OpenGL ES GLSL ES 1.0 Chromium)",
             .webgl2 => "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
         };
-        const supported_extensions = [_][]const u8{"WEBGL_debug_renderer_info"};
+        // Chrome's WebGL extension lists, in the order it reports them.
+        const supported_extensions: []const []const u8 = switch (version) {
+            .webgl1 => &[_][]const u8{
+                "ANGLE_instanced_arrays",
+                "EXT_blend_minmax",
+                "EXT_clip_control",
+                "EXT_color_buffer_half_float",
+                "EXT_depth_clamp",
+                "EXT_float_blend",
+                "EXT_frag_depth",
+                "EXT_polygon_offset_clamp",
+                "EXT_shader_texture_lod",
+                "EXT_texture_compression_bptc",
+                "EXT_texture_compression_rgtc",
+                "EXT_texture_filter_anisotropic",
+                "EXT_texture_mirror_clamp_to_edge",
+                "EXT_sRGB",
+                "OES_element_index_uint",
+                "OES_fbo_render_mipmap",
+                "OES_standard_derivatives",
+                "OES_texture_float",
+                "OES_texture_float_linear",
+                "OES_texture_half_float",
+                "OES_texture_half_float_linear",
+                "OES_vertex_array_object",
+                "WEBGL_color_buffer_float",
+                "WEBGL_compressed_texture_astc",
+                "WEBGL_compressed_texture_etc",
+                "WEBGL_compressed_texture_etc1",
+                "WEBGL_compressed_texture_s3tc",
+                "WEBGL_compressed_texture_s3tc_srgb",
+                "WEBGL_debug_renderer_info",
+                "WEBGL_debug_shaders",
+                "WEBGL_depth_texture",
+                "WEBGL_draw_buffers",
+                "WEBGL_lose_context",
+                "WEBGL_multi_draw",
+                "WEBGL_polygon_mode",
+            },
+            .webgl2 => &[_][]const u8{
+                "EXT_clip_control",
+                "EXT_color_buffer_float",
+                "EXT_color_buffer_half_float",
+                "EXT_conservative_depth",
+                "EXT_depth_clamp",
+                "EXT_float_blend",
+                "EXT_polygon_offset_clamp",
+                "EXT_texture_compression_bptc",
+                "EXT_texture_compression_rgtc",
+                "EXT_texture_filter_anisotropic",
+                "EXT_texture_mirror_clamp_to_edge",
+                "NV_shader_noperspective_interpolation",
+                "OES_draw_buffers_indexed",
+                "OES_sample_variables",
+                "OES_shader_multisample_interpolation",
+                "OES_texture_float_linear",
+                "OVR_multiview2",
+                "WEBGL_clip_cull_distance",
+                "WEBGL_compressed_texture_astc",
+                "WEBGL_compressed_texture_etc",
+                "WEBGL_compressed_texture_etc1",
+                "WEBGL_compressed_texture_s3tc",
+                "WEBGL_compressed_texture_s3tc_srgb",
+                "WEBGL_debug_renderer_info",
+                "WEBGL_debug_shaders",
+                "WEBGL_lose_context",
+                "WEBGL_multi_draw",
+                "WEBGL_polygon_mode",
+                "WEBGL_stencil_texturing",
+            },
+        };
 
         pub fn noop(_: *const Self) void {}
 
@@ -418,15 +488,29 @@ pub fn Methods(comptime Self: type, comptime version: Version) type {
             return null;
         }
 
-        pub fn getExtension(_: *const Self, name: []const u8, exec: *const js.Execution) !?*DebugRendererInfo {
-            if (!std.ascii.eqlIgnoreCase(name, "WEBGL_debug_renderer_info")) {
+        pub fn getExtension(_: *const Self, name: []const u8, exec: *const js.Execution) !?js.Object {
+            if (!isSupportedExtension(name)) {
                 return null;
             }
-            return exec._factory.create(DebugRendererInfo{});
+            const local = exec.js.local.?;
+            if (std.ascii.eqlIgnoreCase(name, "WEBGL_debug_renderer_info")) {
+                const info = try exec._factory.create(DebugRendererInfo{});
+                return try local.mapZigInstanceToJs(null, info);
+            }
+            return local.newObject();
+        }
+
+        fn isSupportedExtension(name: []const u8) bool {
+            inline for (supported_extensions) |extension| {
+                if (std.ascii.eqlIgnoreCase(name, extension)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         pub fn getSupportedExtensions(_: *const Self) []const []const u8 {
-            return &supported_extensions;
+            return supported_extensions;
         }
 
         pub fn no(_: *const Self) bool {

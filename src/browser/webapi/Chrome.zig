@@ -19,6 +19,7 @@
 const lp = @import("lightpanda");
 const js = @import("../js/js.zig");
 const Execution = js.Execution;
+const testing = @import("../../testing.zig");
 
 pub fn registerTypes() []const type {
     return &.{ Chrome, ChromeApp };
@@ -30,6 +31,8 @@ const Chrome = @This();
 // whose pointer would otherwise equal its own address.
 _anchor: u128 = 0,
 _created_at: u64 = 0,
+_document_load_finished_at: u64 = 0,
+_load_finished_at: u64 = 0,
 _app: ChromeApp = .{},
 
 pub fn init() Chrome {
@@ -46,14 +49,29 @@ fn ensureCreatedAt(self: *Chrome) void {
     }
 }
 
+// Chrome sets csi.onloadT and finishDocumentLoadTime before dispatching load,
+// then finishLoadTime after the event.
+pub fn markDocumentLoad(self: *Chrome) void {
+    self._document_load_finished_at = lp.datetime.milliTimestamp(.real);
+}
+
+pub fn markLoad(self: *Chrome) void {
+    self._load_finished_at = lp.datetime.milliTimestamp(.real);
+}
+
+// document.open()/close() starts a new load on the same window.
+pub fn resetLoad(self: *Chrome) void {
+    self._document_load_finished_at = 0;
+    self._load_finished_at = 0;
+}
+
 pub fn csi(self: *Chrome, exec: *const Execution) !js.Object {
     self.ensureCreatedAt();
     const local = exec.js.local.?;
     const now = lp.datetime.milliTimestamp(.real);
     const elapsed = if (now > self._created_at) now - self._created_at else 0;
     const result = local.newObject();
-    // Page scripts run before the load event, when Chrome still reports 0.
-    _ = try result.set("onloadT", @as(f64, 0), .{});
+    _ = try result.set("onloadT", @as(f64, @floatFromInt(self._document_load_finished_at)), .{});
     _ = try result.set("startE", @as(f64, @floatFromInt(self._created_at)), .{});
     _ = try result.set("pageT", @as(f64, @floatFromInt(elapsed)), .{});
     _ = try result.set("tran", @as(u32, 15), .{});
@@ -64,13 +82,14 @@ pub fn loadTimes(self: *Chrome, exec: *const Execution) !js.Object {
     self.ensureCreatedAt();
     const local = exec.js.local.?;
     const requested = @as(f64, @floatFromInt(self._created_at)) / 1000.0;
+    const document_finished = @as(f64, @floatFromInt(self._document_load_finished_at)) / 1000.0;
+    const load_finished = @as(f64, @floatFromInt(self._load_finished_at)) / 1000.0;
     const result = local.newObject();
     _ = try result.set("requestTime", requested, .{});
     _ = try result.set("startLoadTime", requested, .{});
     _ = try result.set("commitLoadTime", requested, .{});
-    // The load and paint events haven't run while document scripts execute.
-    _ = try result.set("finishDocumentLoadTime", @as(f64, 0), .{});
-    _ = try result.set("finishLoadTime", @as(f64, 0), .{});
+    _ = try result.set("finishDocumentLoadTime", document_finished, .{});
+    _ = try result.set("finishLoadTime", load_finished, .{});
     _ = try result.set("firstPaintTime", @as(f64, 0), .{});
     _ = try result.set("firstPaintAfterLoadTime", @as(f64, 0), .{});
     _ = try result.set("navigationType", "Other", .{});
@@ -102,6 +121,34 @@ const ChromeApp = struct {
     // would otherwise hand out the chrome wrapper for the app.
     _anchor: bool = false,
 
+    // Chrome exposes both enums as own data properties of chrome.app.
+    pub fn afterWrap(local: *const js.Local, handle: *const js.v8.Object) !void {
+        const app = js.Object{ .local = local, .handle = handle };
+        try defineEnum(local, app, "InstallState", &.{
+            .{ "DISABLED", "disabled" },
+            .{ "INSTALLED", "installed" },
+            .{ "NOT_INSTALLED", "not_installed" },
+        });
+        try defineEnum(local, app, "RunningState", &.{
+            .{ "CANNOT_RUN", "cannot_run" },
+            .{ "READY_TO_RUN", "ready_to_run" },
+            .{ "RUNNING", "running" },
+        });
+    }
+
+    fn defineEnum(local: *const js.Local, target: js.Object, name: []const u8, values: []const [2][]const u8) !void {
+        const obj = local.newObject();
+        for (values) |kv| {
+            if (try obj.set(kv[0], kv[1], .{}) == false) {
+                return error.FailedToSetChromeEnum;
+            }
+        }
+        const defined = target.defineOwnProperty(name, obj.toValue(), 0) orelse return error.JsException;
+        if (defined == false) {
+            return error.FailedToDefineChromeEnum;
+        }
+    }
+
     pub fn getDetails(_: *const ChromeApp) ?bool {
         return null;
     }
@@ -129,5 +176,11 @@ const ChromeApp = struct {
         pub const getIsInstalled = bridge.function(ChromeApp.getIsInstalled, .{});
         pub const installState = bridge.function(ChromeApp.installState, .{});
         pub const runningState = bridge.function(ChromeApp.runningState, .{});
+
+        pub const afterWrap = ChromeApp.afterWrap;
     };
 };
+
+test "WebApi: Chrome fingerprint" {
+    try testing.htmlRunner("fingerprint", .{ .timeout_ms = 8000 });
+}

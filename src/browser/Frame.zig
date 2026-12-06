@@ -1716,6 +1716,7 @@ pub fn scriptCreatedParserDone(self: *Frame) void {
         .waiting => self._load_state = .parsing,
         .complete => {
             self._load_state = .parsing;
+            self.window._chrome.resetLoad();
             self._parent_notified = false;
             // the parent was already released the first time, we don't
             // want documentIsComplete to re-trigger it.
@@ -1777,7 +1778,10 @@ fn _documentIsComplete(self: *Frame) !void {
     // element's (the tail of our load steps): no nested load (as in Chrome).
     if (self._load_event_in_progress or self.document._iframe_load_in_progress) return;
 
-    // Dispatch window.load event.
+    // Dispatch window.load event. Chrome has onloadT and
+    // finishDocumentLoadTime by the time load listeners run; finishLoadTime
+    // arrives after the event.
+    self.window._chrome.markDocumentLoad();
     const window_target = self.window.asEventTarget();
     perf.markNavigation(.load_event_start);
     if (self._event_manager.hasDirectListeners(window_target, "load")) {
@@ -1790,6 +1794,7 @@ fn _documentIsComplete(self: *Frame) !void {
         try self._event_manager.dispatchDirect(window_target, event, .{ .inject_target = false, .context = "page load" });
     }
     perf.markNavigation(.load_event_end);
+    self.window._chrome.markLoad();
 
     if (self.window._closed) {
         // discarded by its own load handler: no longer active, and discard()
