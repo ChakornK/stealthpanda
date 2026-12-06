@@ -96,7 +96,10 @@ pub const JsApi = struct {
 };
 
 const ChromeRuntime = struct {
-    _pad: bool = false,
+    // Keeps the object's address distinct from a sibling's: two zero-sized
+    // embedded objects at one offset would share an address in the identity
+    // map and be handed the same wrapper.
+    _anchor: bool = false,
 
     pub fn connect(_: *const ChromeRuntime) void {}
     pub fn sendMessage(_: *const ChromeRuntime) void {}
@@ -116,7 +119,10 @@ const ChromeRuntime = struct {
 };
 
 const ChromeApp = struct {
-    _pad: bool = false,
+    // Keeps the object's address distinct from a sibling's: two zero-sized
+    // embedded objects at one offset would share an address in the identity
+    // map and be handed the same wrapper.
+    _anchor: bool = false,
 
     pub fn getDetails(_: *const ChromeApp) ?bool {
         return null;

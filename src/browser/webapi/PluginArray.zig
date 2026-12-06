@@ -88,7 +88,7 @@ const Plugin = struct {
     description: []const u8 = "Portable Document Format",
     filename: []const u8 = "internal-pdf-viewer",
     _mime_application_pdf: MimeType = .{ ._type = "application/pdf" },
-    _mime_text_pdf: MimeType = .{ ._type = "text/pdf", ._kind = .text_pdf },
+    _mime_text_pdf: MimeType = .{ ._type = "text/pdf" },
 
     fn mimeAt(self: *const Plugin, index: usize) ?*MimeType {
         return switch (index) {
@@ -139,31 +139,25 @@ const Plugin = struct {
 };
 
 pub const MimeType = struct {
-    _type: []const u8 = "application/pdf",
-    _description: []const u8 = "Portable Document Format",
-    _suffixes: []const u8 = "pdf",
-    _kind: Kind = .application_pdf,
-
-    const Kind = enum { application_pdf, text_pdf };
+    _type: []const u8,
 
     pub fn getType(self: *const MimeType) []const u8 {
         return self._type;
     }
 
-    pub fn getDescription(self: *const MimeType) []const u8 {
-        return self._description;
+    pub fn getDescription(_: *const MimeType) []const u8 {
+        return "Portable Document Format";
     }
 
-    pub fn getSuffixes(self: *const MimeType) []const u8 {
-        return self._suffixes;
+    pub fn getSuffixes(_: *const MimeType) []const u8 {
+        return "pdf";
     }
 
     pub fn getEnabledPlugin(self: *const MimeType) *Plugin {
-        const plugin: *const Plugin = switch (self._kind) {
-            .application_pdf => @fieldParentPtr("_mime_application_pdf", self),
-            .text_pdf => @fieldParentPtr("_mime_text_pdf", self),
-        };
-        return @constCast(plugin);
+        if (std.mem.eql(u8, self._type, "text/pdf")) {
+            return @constCast(@fieldParentPtr("_mime_text_pdf", self));
+        }
+        return @constCast(@fieldParentPtr("_mime_application_pdf", self));
     }
 
     pub const JsApi = struct {
@@ -180,6 +174,13 @@ pub const MimeType = struct {
         pub const enabledPlugin = bridge.accessor(MimeType.getEnabledPlugin, null, .{});
     };
 };
+
+pub fn getItem(self: *const PluginArray, index: i32) ?*Plugin {
+    if (index < 0) {
+        return null;
+    }
+    return self.getAtIndex(@intCast(index));
+}
 
 fn hasName(self: *const PluginArray, name: []const u8) !u32 {
     if (self.getByName(name) == null) {
@@ -201,14 +202,7 @@ pub const JsApi = struct {
     pub const @"[int]" = bridge.indexed(PluginArray.getAtIndex, null, .{ .null_as_undefined = true });
     pub const @"[str]" = bridge.namedIndexed(PluginArray.getByName, null, null, null, hasName, .{ .null_as_undefined = true });
 
-    pub const item = bridge.function(struct {
-        fn wrap(self: *const PluginArray, index: i32) ?*Plugin {
-            if (index < 0) {
-                return null;
-            }
-            return self.getAtIndex(@intCast(index));
-        }
-    }.wrap, .{});
+    pub const item = bridge.function(PluginArray.getItem, .{});
 
     pub const namedItem = bridge.function(PluginArray.getByName, .{});
     pub const symbol_iterator = bridge.iterator(PluginArray.values, .{});

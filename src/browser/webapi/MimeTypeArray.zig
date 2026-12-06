@@ -57,6 +57,13 @@ pub fn getByName(self: *const MimeTypeArray, name: []const u8) ?*PluginArray.Mim
     return null;
 }
 
+pub fn getItem(self: *const MimeTypeArray, index: i32) ?*PluginArray.MimeType {
+    if (index < 0) {
+        return null;
+    }
+    return self.getAtIndex(@intCast(index));
+}
+
 fn hasName(self: *const MimeTypeArray, name: []const u8) !u32 {
     if (self.getByName(name) == null) {
         return error.NotHandled;
@@ -93,14 +100,7 @@ pub const JsApi = struct {
     pub const @"[int]" = bridge.indexed(MimeTypeArray.getAtIndex, null, .{ .null_as_undefined = true });
     pub const @"[str]" = bridge.namedIndexed(MimeTypeArray.getByName, null, null, null, hasName, .{ .null_as_undefined = true });
 
-    pub const item = bridge.function(struct {
-        fn wrap(self: *const MimeTypeArray, index: i32) ?*PluginArray.MimeType {
-            if (index < 0) {
-                return null;
-            }
-            return self.getAtIndex(@intCast(index));
-        }
-    }.wrap, .{});
+    pub const item = bridge.function(MimeTypeArray.getItem, .{});
 
     pub const namedItem = bridge.function(MimeTypeArray.getByName, .{});
     pub const symbol_iterator = bridge.iterator(MimeTypeArray.values, .{});
