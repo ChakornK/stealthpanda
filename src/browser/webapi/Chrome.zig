@@ -19,6 +19,7 @@
 const lp = @import("lightpanda");
 const js = @import("../js/js.zig");
 const Execution = js.Execution;
+const v8 = js.v8;
 const testing = @import("../../testing.zig");
 
 pub fn registerTypes() []const type {
@@ -63,6 +64,34 @@ pub fn markLoad(self: *Chrome) void {
 pub fn resetLoad(self: *Chrome) void {
     self._document_load_finished_at = 0;
     self._load_finished_at = 0;
+}
+
+// Chrome exposes the namespace as a plain object: its members are own data
+// properties and its prototype is Object.prototype, not the bridge wrapper's
+// prototype. Copy the members off the wrapper before replacing the prototype.
+pub fn afterWrap(local: *const js.Local, self: *Chrome, handle: *const v8.Object) !void {
+    const namespace = js.Object{ .local = local, .handle = handle };
+    const prototype = v8.v8__Object__GetPrototype(handle) orelse return error.JsException;
+    const prototype_obj = js.Object{ .local = local, .handle = @ptrCast(prototype) };
+
+    inline for (.{ "loadTimes", "csi" }) |name| {
+        if (namespace.defineOwnProperty(name, try prototype_obj.get(name), 0) != true) {
+            return error.FailedToDefineChromeMember;
+        }
+    }
+
+    const app = try local.mapZigInstanceToJs(null, self.getApp());
+    if (namespace.defineOwnProperty("app", app.toValue(), 0) != true) {
+        return error.FailedToDefineChromeMember;
+    }
+
+    try useObjectPrototype(local, handle);
+
+    // Chrome's csi and loadTimes carry an empty name and an empty prototype
+    // object. The app methods are native functions without a prototype.
+    inline for (.{ "csi", "loadTimes" }) |name| {
+        try shapeNamespaceFunction(local, try namespace.get(name));
+    }
 }
 
 pub fn csi(self: *Chrome, exec: *const Execution) !js.Object {
@@ -112,6 +141,8 @@ pub const JsApi = struct {
     pub const app = bridge.accessor(Chrome.getApp, null, .{});
     pub const csi = bridge.function(Chrome.csi, .{});
     pub const loadTimes = bridge.function(Chrome.loadTimes, .{});
+
+    pub const afterWrap = Chrome.afterWrap;
 };
 
 // A web page without an installed extension has no chrome.runtime, only the
@@ -121,9 +152,17 @@ const ChromeApp = struct {
     // would otherwise hand out the chrome wrapper for the app.
     _anchor: bool = false,
 
-    // Chrome exposes both enums as own data properties of chrome.app.
-    pub fn afterWrap(local: *const js.Local, handle: *const js.v8.Object) !void {
+    // Chrome exposes the app members and both enums as own data properties of
+    // chrome.app, with Object.prototype as the app's prototype.
+    pub fn afterWrap(local: *const js.Local, _: *ChromeApp, handle: *const v8.Object) !void {
         const app = js.Object{ .local = local, .handle = handle };
+        const prototype = v8.v8__Object__GetPrototype(handle) orelse return error.JsException;
+        const prototype_obj = js.Object{ .local = local, .handle = @ptrCast(prototype) };
+        inline for (.{ "isInstalled", "getDetails", "getIsInstalled", "installState", "runningState" }) |name| {
+            if (app.defineOwnProperty(name, try prototype_obj.get(name), 0) != true) {
+                return error.FailedToDefineChromeAppMember;
+            }
+        }
         try defineEnum(local, app, "InstallState", &.{
             .{ "DISABLED", "disabled" },
             .{ "INSTALLED", "installed" },
@@ -134,6 +173,7 @@ const ChromeApp = struct {
             .{ "READY_TO_RUN", "ready_to_run" },
             .{ "RUNNING", "running" },
         });
+        try useObjectPrototype(local, handle);
     }
 
     fn defineEnum(local: *const js.Local, target: js.Object, name: []const u8, values: []const [2][]const u8) !void {
@@ -180,6 +220,35 @@ const ChromeApp = struct {
         pub const afterWrap = ChromeApp.afterWrap;
     };
 };
+
+fn useObjectPrototype(local: *const js.Local, handle: *const v8.Object) !void {
+    const plain = local.newObject();
+    const prototype = v8.v8__Object__GetPrototype(plain.handle) orelse return error.JsException;
+    var result: v8.MaybeBool = undefined;
+    v8.v8__Object__SetPrototype(handle, local.handle, @ptrCast(prototype), &result);
+    if (result.has_value == false or result.value == false) {
+        return error.FailedToSetChromePrototype;
+    }
+}
+
+fn shapeNamespaceFunction(local: *const js.Local, value: js.Value) !void {
+    const function: *const v8.Function = @ptrCast(value.handle);
+    const function_obj = js.Object{ .local = local, .handle = @ptrCast(function) };
+
+    const prototype = local.newObject();
+    if (prototype.defineOwnProperty("constructor", value, v8.DontEnum) != true) {
+        return error.FailedToDefineChromeFunction;
+    }
+    if (function_obj.defineOwnProperty("prototype", prototype.toValue(), v8.DontEnum + v8.DontDelete) != true) {
+        return error.FailedToDefineChromeFunction;
+    }
+
+    const empty = try local.isolate.initStringHandle("");
+    v8.v8__Function__SetName(function, empty);
+    if (function_obj.defineOwnProperty("name", .{ .local = local, .handle = @ptrCast(empty) }, v8.ReadOnly + v8.DontEnum) != true) {
+        return error.FailedToDefineChromeFunction;
+    }
+}
 
 test "WebApi: Chrome fingerprint" {
     try testing.htmlRunner("fingerprint", .{ .timeout_ms = 8000 });

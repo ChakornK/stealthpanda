@@ -425,6 +425,11 @@ fn _createContext(self: *Env, global: anytype, params: ContextParams) !*Context 
     // `chrome` is Chrome's own data property on the window, not a Window
     // prototype accessor. Install it before any page script runs.
     if (comptime is_frame) {
+        // Object::New creates in the current context. The context is not
+        // entered yet, but the namespace's wrapper needs plain objects.
+        v8.v8__Context__Enter(v8_context);
+        defer v8.v8__Context__Exit(v8_context);
+
         const local = js.Local{
             .ctx = context,
             .isolate = isolate,
@@ -448,6 +453,11 @@ fn _createContext(self: *Env, global: anytype, params: ContextParams) !*Context 
             return error.FailedToDefineWindowChrome;
         }
     }
+
+    // Chrome exposes no implementation constructors: only the chrome namespace
+    // is page-visible. Delete them from every realm before any page script runs.
+    self.deleteGlobal(v8_context, global_obj, "chrome_constructor");
+    self.deleteGlobal(v8_context, global_obj, "chrome_app_constructor");
 
     // Store a pointer to our context inside the v8 context so that, given
     // a v8 context, we can get our context out
@@ -1056,6 +1066,8 @@ const DisabledApiNames = struct {
     payment_method_change_event: v8.Eternal,
     clipboard: v8.Eternal,
     clipboard_interface: v8.Eternal,
+    chrome_constructor: v8.Eternal,
+    chrome_app_constructor: v8.Eternal,
 
     fn init(isolate: *v8.Isolate) DisabledApiNames {
         var self: DisabledApiNames = undefined;
@@ -1071,6 +1083,8 @@ const DisabledApiNames = struct {
         intern(isolate, &self.payment_method_change_event, "PaymentMethodChangeEvent");
         intern(isolate, &self.clipboard, "clipboard");
         intern(isolate, &self.clipboard_interface, "Clipboard");
+        intern(isolate, &self.chrome_constructor, "Chrome");
+        intern(isolate, &self.chrome_app_constructor, "ChromeApp");
         return self;
     }
 
