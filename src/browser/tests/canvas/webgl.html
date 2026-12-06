@@ -85,19 +85,26 @@
 <script id=parameters>
 {
   const gl = document.createElement('canvas').getContext('webgl');
-  testing.expectEqual('WebGL 1.0 (Lightpanda no-op)', gl.getParameter(gl.VERSION));
-  testing.expectEqual('Lightpanda', gl.getParameter(gl.VENDOR));
+  testing.expectEqual('WebGL 1.0 (OpenGL ES 2.0 Chromium)', gl.getParameter(gl.VERSION));
+  testing.expectEqual('WebKit', gl.getParameter(gl.VENDOR));
+  testing.expectEqual('WebKit WebGL', gl.getParameter(gl.RENDERER));
+  testing.expectEqual('WebGL GLSL ES 1.0 (OpenGL ES GLSL ES 1.0 Chromium)', gl.getParameter(gl.SHADING_LANGUAGE_VERSION));
   testing.expectEqual(16384, gl.getParameter(gl.MAX_TEXTURE_SIZE));
   testing.expectEqual('0,0,300,150', gl.getParameter(gl.VIEWPORT).join());
   testing.expectTrue(gl.getParameter(gl.VIEWPORT) instanceof Int32Array);
   testing.expectEqual(null, gl.getParameter(gl.ARRAY_BUFFER_BINDING));
   testing.expectEqual(23, gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT).precision);
-  testing.expectEqual(0, gl.getSupportedExtensions().length);
-  testing.expectEqual(null, gl.getExtension('WEBGL_debug_renderer_info'));
+  testing.expectEqual(1, gl.getSupportedExtensions().length);
+  testing.expectEqual('WEBGL_debug_renderer_info', gl.getSupportedExtensions()[0]);
+  const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+  testing.expectEqual(0x9245, debugInfo.UNMASKED_VENDOR_WEBGL);
+  testing.expectEqual(0x9246, debugInfo.UNMASKED_RENDERER_WEBGL);
+  testing.expectEqual('Google Inc. (NVIDIA)', gl.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL));
+  testing.expectEqual('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)', gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL));
   testing.expectEqual(true, gl.getContextAttributes().alpha);
 
   const gl2 = document.createElement('canvas').getContext('webgl2');
-  testing.expectEqual('WebGL 2.0 (Lightpanda no-op)', gl2.getParameter(gl2.VERSION));
+  testing.expectEqual('WebGL 2.0 (OpenGL ES 3.0 Chromium)', gl2.getParameter(gl2.VERSION));
 }
 </script>
 
