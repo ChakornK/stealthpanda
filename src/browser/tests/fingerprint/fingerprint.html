@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<meta charset="UTF-8">
+<meta name=lp-mode content=test>
+<script src="../testing.js"></script>
+
+<script id=chrome_namespace>
+  const descriptor = Object.getOwnPropertyDescriptor(window, 'chrome');
+  // Chrome installs chrome as its own writable, enumerable, configurable data
+  // property, not as a Window prototype accessor.
+  testing.expectEqual('object', typeof descriptor);
+  testing.expectEqual(undefined, descriptor.get);
+  testing.expectEqual(undefined, descriptor.set);
+  testing.expectEqual('object', typeof descriptor.value);
+  testing.expectEqual(true, descriptor.writable);
+  testing.expectEqual(true, descriptor.enumerable);
+  testing.expectEqual(true, descriptor.configurable);
+  testing.expectEqual(undefined, Object.getOwnPropertyDescriptor(Window.prototype, 'chrome'));
+  testing.expectEqual(true, Object.keys(window).includes('chrome'));
+  testing.expectEqual(true, Object.hasOwn(window, 'chrome'));
+  testing.expectEqual(chrome, window.chrome);
+  testing.expectEqual('object', typeof chrome);
+  testing.expectEqual(undefined, chrome.runtime);
+  testing.expectEqual(false, 'runtime' in chrome);
+
+  // chrome.app's enums are own data properties, not accessors.
+  const app = chrome.app;
+  testing.expectEqual('object', typeof app);
+  testing.expectEqual(app, chrome.app);
+  for (const [name, keys, expected] of [
+    ['InstallState',
+      ['DISABLED', 'INSTALLED', 'NOT_INSTALLED'],
+      { DISABLED: 'disabled', INSTALLED: 'installed', NOT_INSTALLED: 'not_installed' }],
+    ['RunningState',
+      ['CANNOT_RUN', 'READY_TO_RUN', 'RUNNING'],
+      { CANNOT_RUN: 'cannot_run', READY_TO_RUN: 'ready_to_run', RUNNING: 'running' }],
+  ]) {
+    const enum_descriptor = Object.getOwnPropertyDescriptor(app, name);
+    testing.expectEqual('object', typeof enum_descriptor);
+    testing.expectEqual(undefined, enum_descriptor.get);
+    testing.expectEqual(undefined, enum_descriptor.set);
+    testing.expectEqual(true, enum_descriptor.writable);
+    testing.expectEqual(true, enum_descriptor.enumerable);
+    testing.expectEqual(true, enum_descriptor.configurable);
+    testing.expectEqual(expected, app[name]);
+    testing.expectEqual(app[name], app[name]);
+    testing.expectEqual(keys, Object.keys(app[name]));
+  }
+
+  testing.expectEqual(false, app.isInstalled);
+  testing.expectEqual(false, app.getIsInstalled());
+  testing.expectEqual(null, app.getDetails());
+  testing.expectEqual(undefined, app.installState());
+  testing.expectEqual('cannot_run', app.runningState());
+</script>
+
+<script id=chrome_namespace_shape>
+  // The bridge implementation constructors are not globals in Chrome.
+  testing.expectEqual('undefined', typeof Chrome);
+  testing.expectEqual('undefined', typeof ChromeApp);
+  testing.expectEqual(false, 'Chrome' in window);
+  testing.expectEqual(false, 'ChromeApp' in window);
+  testing.expectEqual(false, Object.keys(window).includes('Chrome'));
+  testing.expectEqual(false, Object.keys(window).includes('ChromeApp'));
+  testing.expectEqual(false, Object.getOwnPropertyNames(window).includes('Chrome'));
+  testing.expectEqual(false, Object.getOwnPropertyNames(window).includes('ChromeApp'));
+  testing.expectEqual(true, 'name' in window);
+  testing.expectEqual('', window.name);
+
+  const ownData = (object, key) => {
+    const descriptor = Object.getOwnPropertyDescriptor(object, key);
+    testing.expectEqual('object', typeof descriptor);
+    testing.expectEqual(true, 'value' in descriptor);
+    testing.expectEqual(undefined, descriptor.get);
+    testing.expectEqual(undefined, descriptor.set);
+    testing.expectEqual(true, descriptor.writable);
+    testing.expectEqual(true, descriptor.enumerable);
+    testing.expectEqual(true, descriptor.configurable);
+    return descriptor.value;
+  };
+
+  // chrome is a plain object, not a bridge wrapper.
+  testing.expectEqual(Object.prototype, Object.getPrototypeOf(chrome));
+  testing.expectEqual(['loadTimes', 'csi', 'app'], Object.keys(chrome));
+  testing.expectEqual(['loadTimes', 'csi', 'app'], Object.getOwnPropertyNames(chrome));
+  testing.expectEqual([], Object.getOwnPropertySymbols(chrome));
+  testing.expectEqual(Object, chrome.constructor);
+  testing.expectEqual('[object Object]', chrome.toString());
+  testing.expectEqual('[object Object]', Object.prototype.toString.call(chrome));
+  testing.expectEqual('[object Object]', String(chrome));
+  for (const key of ['loadTimes', 'csi', 'app']) {
+    ownData(chrome, key);
+  }
+
+  // chrome.app is also a plain object with its members as own data properties.
+  const chromeApp = chrome.app;
+  testing.expectEqual(Object.prototype, Object.getPrototypeOf(chromeApp));
+  testing.expectEqual([
+    'isInstalled', 'getDetails', 'getIsInstalled', 'installState',
+    'runningState', 'InstallState', 'RunningState',
+  ], Object.keys(chromeApp));
+  testing.expectEqual([
+    'isInstalled', 'getDetails', 'getIsInstalled', 'installState',
+    'runningState', 'InstallState', 'RunningState',
+  ], Object.getOwnPropertyNames(chromeApp));
+  testing.expectEqual([], Object.getOwnPropertySymbols(chromeApp));
+  testing.expectEqual(Object, chromeApp.constructor);
+  testing.expectEqual('[object Object]', chromeApp.toString());
+  testing.expectEqual('[object Object]', Object.prototype.toString.call(chromeApp));
+  testing.expectEqual(false, ownData(chromeApp, 'isInstalled'));
+  testing.expectEqual(chromeApp, ownData(chrome, 'app'));
+
+  const nativeFunction = (fn, expectedName, hasPrototype) => {
+    testing.expectEqual('function', typeof fn);
+    testing.expectEqual(expectedName, fn.name);
+    testing.expectEqual(0, fn.length);
+    testing.expectEqual(Function.prototype, Object.getPrototypeOf(fn));
+    testing.expectEqual([], Object.keys(fn));
+    testing.expectEqual(
+      hasPrototype ? ['length', 'name', 'prototype'] : ['length', 'name'],
+      Object.getOwnPropertyNames(fn),
+    );
+
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(fn, 'length');
+    testing.expectEqual(false, lengthDescriptor.writable);
+    testing.expectEqual(false, lengthDescriptor.enumerable);
+    testing.expectEqual(true, lengthDescriptor.configurable);
+    testing.expectEqual(0, lengthDescriptor.value);
+
+    const nameDescriptor = Object.getOwnPropertyDescriptor(fn, 'name');
+    testing.expectEqual(false, nameDescriptor.writable);
+    testing.expectEqual(false, nameDescriptor.enumerable);
+    testing.expectEqual(true, nameDescriptor.configurable);
+    testing.expectEqual(expectedName, nameDescriptor.value);
+
+    const prototypeDescriptor = Object.getOwnPropertyDescriptor(fn, 'prototype');
+    if (hasPrototype) {
+      testing.expectEqual('object', typeof prototypeDescriptor);
+      testing.expectEqual(true, prototypeDescriptor.writable);
+      testing.expectEqual(false, prototypeDescriptor.enumerable);
+      testing.expectEqual(false, prototypeDescriptor.configurable);
+      const prototype = prototypeDescriptor.value;
+      testing.expectEqual(Object.prototype, Object.getPrototypeOf(prototype));
+      testing.expectEqual(['constructor'], Object.getOwnPropertyNames(prototype));
+      testing.expectEqual([], Object.keys(prototype));
+      testing.expectEqual([], Object.getOwnPropertySymbols(prototype));
+      const constructorDescriptor = Object.getOwnPropertyDescriptor(prototype, 'constructor');
+      testing.expectEqual(fn, constructorDescriptor.value);
+      testing.expectEqual(true, constructorDescriptor.writable);
+      testing.expectEqual(false, constructorDescriptor.enumerable);
+      testing.expectEqual(true, constructorDescriptor.configurable);
+    } else {
+      testing.expectEqual(undefined, prototypeDescriptor);
+    }
+
+    testing.expectEqual(
+      `function ${expectedName}() { [native code] }`,
+      Function.prototype.toString.call(fn),
+    );
+  };
+
+  nativeFunction(chrome.csi, '', true);
+  nativeFunction(chrome.loadTimes, '', true);
+  for (const name of ['getDetails', 'getIsInstalled', 'installState', 'runningState']) {
+    nativeFunction(ownData(chromeApp, name), name, false);
+  }
+
+  for (const name of ['InstallState', 'RunningState']) {
+    const value = chromeApp[name];
+    testing.expectEqual(Object.prototype, Object.getPrototypeOf(value));
+    testing.expectEqual(Object, value.constructor);
+    testing.expectEqual('[object Object]', Object.prototype.toString.call(value));
+    testing.expectEqual(Object.getOwnPropertyNames(value), Object.keys(value));
+    testing.expectEqual([], Object.getOwnPropertySymbols(value));
+  }
+</script>
+
+<script id=chrome_preload_timings>
+  // During parsing the load event hasn't run. Chrome reports zero for the
+  // load-relative timings.
+  const csi = chrome.csi();
+  testing.expectEqual(0, csi.onloadT);
+  testing.expectEqual(true, csi.startE > 0);
+  testing.expectEqual(true, csi.pageT >= 0);
+  testing.expectEqual(15, csi.tran);
+  const loadTimes = chrome.loadTimes();
+  testing.expectEqual(0, loadTimes.finishDocumentLoadTime);
+  testing.expectEqual(0, loadTimes.finishLoadTime);
+  testing.expectEqual(0, loadTimes.firstPaintTime);
+  testing.expectEqual(0, loadTimes.firstPaintAfterLoadTime);
+  testing.expectEqual('Other', loadTimes.navigationType);
+
+  // Chrome has set onloadT and finishDocumentLoadTime by the time load
+  // listeners run; finishLoadTime arrives after the event.
+  addEventListener('load', () => {
+    testing.expectEqual(true, chrome.csi().onloadT > 0);
+    testing.expectEqual(true, chrome.loadTimes().finishDocumentLoadTime > 0);
+    testing.expectEqual(0, chrome.loadTimes().finishLoadTime);
+  });
+</script>
+
+<script id=chrome_postload_timings>
+  testing.onload(() => {
+    const csi = chrome.csi();
+    testing.expectEqual(true, csi.onloadT > 0);
+    testing.expectEqual(true, csi.pageT > 0);
+    testing.expectEqual(true, csi.startE > 0);
+    testing.expectEqual(15, csi.tran);
+
+    const loadTimes = chrome.loadTimes();
+    testing.expectEqual(true, loadTimes.finishDocumentLoadTime > 0);
+    testing.expectEqual(true, loadTimes.finishLoadTime > 0);
+    testing.expectEqual(true, loadTimes.finishDocumentLoadTime >= loadTimes.requestTime);
+    testing.expectEqual(true, loadTimes.finishLoadTime >= loadTimes.finishDocumentLoadTime);
+    testing.expectEqual(0, loadTimes.firstPaintTime);
+    testing.expectEqual('Other', loadTimes.navigationType);
+  });
+</script>
+
+<script id=identity>
+  const expectedUA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
+  // The test session marks its own traffic; production has no suffix.
+  testing.expectEqual(expectedUA + (testing.IS_TEST_RUNNER ? ' internal-tester' : ''), navigator.userAgent);
+  testing.expectEqual(false, navigator.userAgent.includes('Lightpanda'));
+  testing.expectEqual('Google Inc.', navigator.vendor);
+  testing.expectEqual('Gecko', navigator.product);
+  testing.expectEqual('20030107', navigator.productSub);
+  testing.expectEqual('', navigator.vendorSub);
+  testing.expectEqual(false, navigator.webdriver);
+  testing.expectEqual(null, navigator.doNotTrack);
+  testing.expectEqual(undefined, navigator.globalPrivacyControl);
+  testing.expectEqual(false, 'globalPrivacyControl' in Navigator.prototype);
+
+  const brands = navigator.userAgentData.brands;
+  testing.expectEqual([
+    { brand: 'Google Chrome', version: '159' },
+    { brand: 'Not/A)Brand', version: '8' },
+    { brand: 'Chromium', version: '159' },
+  ], brands);
+  testing.expectEqual(false, navigator.userAgentData.mobile);
+  testing.expectEqual('Windows', navigator.userAgentData.platform);
+
+  const connection = navigator.connection;
+  testing.expectEqual('4g', connection.effectiveType);
+  testing.expectEqual(50, connection.rtt);
+  testing.expectEqual(10, connection.downlink);
+  testing.expectEqual(false, connection.saveData);
+</script>
+
+<script id=plugins>
+  const pluginNames = [
+    'PDF Viewer',
+    'Chrome PDF Viewer',
+    'Chromium PDF Viewer',
+    'Microsoft Edge PDF Viewer',
+    'WebKit built-in PDF',
+  ];
+  testing.expectEqual(pluginNames.length, navigator.plugins.length);
+  testing.expectEqual(true, navigator.pdfViewerEnabled);
+  for (let i = 0; i < pluginNames.length; i += 1) {
+    const plugin = navigator.plugins[i];
+    testing.expectEqual(pluginNames[i], plugin.name);
+    testing.expectEqual('internal-pdf-viewer', plugin.filename);
+    testing.expectEqual('Portable Document Format', plugin.description);
+    testing.expectEqual(2, plugin.length);
+    testing.expectEqual('application/pdf', plugin.item(0).type);
+    testing.expectEqual('text/pdf', plugin.item(1).type);
+    testing.expectEqual('pdf', plugin.item(0).suffixes);
+    testing.expectEqual('pdf', plugin.item(1).suffixes);
+    testing.expectEqual('Portable Document Format', plugin.item(0).description);
+    testing.expectEqual('Portable Document Format', plugin.item(1).description);
+    testing.expectEqual(plugin, plugin.item(0).enabledPlugin);
+    testing.expectEqual(plugin, plugin.item(1).enabledPlugin);
+  }
+
+  testing.expectEqual(2, navigator.mimeTypes.length);
+  testing.expectEqual('application/pdf', navigator.mimeTypes[0].type);
+  testing.expectEqual('text/pdf', navigator.mimeTypes[1].type);
+  testing.expectEqual('pdf', navigator.mimeTypes[0].suffixes);
+  testing.expectEqual('pdf', navigator.mimeTypes[1].suffixes);
+  testing.expectEqual('Portable Document Format', navigator.mimeTypes[0].description);
+  testing.expectEqual('Portable Document Format', navigator.mimeTypes[1].description);
+  testing.expectEqual(navigator.plugins[0], navigator.mimeTypes[0].enabledPlugin);
+  testing.expectEqual(navigator.plugins[0], navigator.mimeTypes[1].enabledPlugin);
+</script>
+
+<script id=webgl_extensions>
+  const webgl1_extensions = [
+    'ANGLE_instanced_arrays',
+    'EXT_blend_minmax',
+    'EXT_clip_control',
+    'EXT_color_buffer_half_float',
+    'EXT_depth_clamp',
+    'EXT_float_blend',
+    'EXT_frag_depth',
+    'EXT_polygon_offset_clamp',
+    'EXT_shader_texture_lod',
+    'EXT_texture_compression_bptc',
+    'EXT_texture_compression_rgtc',
+    'EXT_texture_filter_anisotropic',
+    'EXT_texture_mirror_clamp_to_edge',
+    'EXT_sRGB',
+    'OES_element_index_uint',
+    'OES_fbo_render_mipmap',
+    'OES_standard_derivatives',
+    'OES_texture_float',
+    'OES_texture_float_linear',
+    'OES_texture_half_float',
+    'OES_texture_half_float_linear',
+    'OES_vertex_array_object',
+    'WEBGL_color_buffer_float',
+    'WEBGL_compressed_texture_astc',
+    'WEBGL_compressed_texture_etc',
+    'WEBGL_compressed_texture_etc1',
+    'WEBGL_compressed_texture_s3tc',
+    'WEBGL_compressed_texture_s3tc_srgb',
+    'WEBGL_debug_renderer_info',
+    'WEBGL_debug_shaders',
+    'WEBGL_depth_texture',
+    'WEBGL_draw_buffers',
+    'WEBGL_lose_context',
+    'WEBGL_multi_draw',
+    'WEBGL_polygon_mode',
+  ];
+  const gl = document.createElement('canvas').getContext('webgl');
+  testing.expectEqual(webgl1_extensions, gl.getSupportedExtensions());
+  for (const name of webgl1_extensions) {
+    testing.expectTrue(gl.getExtension(name) !== null);
+  }
+  testing.expectEqual(null, gl.getExtension('NOT_an_extension'));
+  const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+  testing.expectEqual(0x9245, debugInfo.UNMASKED_VENDOR_WEBGL);
+  testing.expectEqual(0x9246, debugInfo.UNMASKED_RENDERER_WEBGL);
+  testing.expectEqual('Google Inc. (NVIDIA)', gl.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL));
+  testing.expectEqual('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)', gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL));
+
+  const webgl2_extensions = [
+    'EXT_clip_control',
+    'EXT_color_buffer_float',
+    'EXT_color_buffer_half_float',
+    'EXT_conservative_depth',
+    'EXT_depth_clamp',
+    'EXT_float_blend',
+    'EXT_polygon_offset_clamp',
+    'EXT_texture_compression_bptc',
+    'EXT_texture_compression_rgtc',
+    'EXT_texture_filter_anisotropic',
+    'EXT_texture_mirror_clamp_to_edge',
+    'NV_shader_noperspective_interpolation',
+    'OES_draw_buffers_indexed',
+    'OES_sample_variables',
+    'OES_shader_multisample_interpolation',
+    'OES_texture_float_linear',
+    'OVR_multiview2',
+    'WEBGL_clip_cull_distance',
+    'WEBGL_compressed_texture_astc',
+    'WEBGL_compressed_texture_etc',
+    'WEBGL_compressed_texture_etc1',
+    'WEBGL_compressed_texture_s3tc',
+    'WEBGL_compressed_texture_s3tc_srgb',
+    'WEBGL_debug_renderer_info',
+    'WEBGL_debug_shaders',
+    'WEBGL_lose_context',
+    'WEBGL_multi_draw',
+    'WEBGL_polygon_mode',
+    'WEBGL_stencil_texturing',
+  ];
+  const gl2 = document.createElement('canvas').getContext('webgl2');
+  testing.expectEqual(webgl2_extensions, gl2.getSupportedExtensions());
+  for (const name of webgl2_extensions) {
+    testing.expectTrue(gl2.getExtension(name) !== null);
+  }
+  testing.expectEqual(null, gl2.getExtension('NOT_an_extension'));
+</script>
+
+<script id=worker_identity type=module>
+  {
+    const state = await testing.async();
+    const worker = new Worker('./fingerprint-worker.js');
+    worker.onmessage = (event) => state.resolve(event.data);
+    worker.postMessage({ pageUserAgent: navigator.userAgent });
+
+    await state.done((data) => {
+      testing.expectTrue(data.ok, 'worker fingerprint error: ' + data.err);
+      testing.expectEqual('undefined', data.chrome_type);
+      testing.expectEqual(false, data.chrome_in_self);
+      testing.expectEqual(true, data.chrome_descriptor_absent);
+      testing.expectEqual('undefined', data.chrome_constructor_type);
+      testing.expectEqual('undefined', data.chrome_app_constructor_type);
+      testing.expectEqual(false, data.chrome_constructor_in_self);
+      testing.expectEqual(false, data.chrome_app_constructor_in_self);
+      testing.expectEqual(navigator.userAgent, data.user_agent);
+      testing.expectEqual(false, data.user_agent.includes('Lightpanda'));
+      testing.expectEqual(undefined, data.vendor);
+      testing.expectEqual(undefined, data.plugins);
+      testing.expectEqual(undefined, data.mime_types);
+      testing.expectEqual(undefined, data.global_privacy_control);
+      testing.expectEqual('4g', data.effective_type);
+      testing.expectEqual(50, data.rtt);
+      testing.expectEqual(10, data.downlink);
+      testing.expectEqual(false, data.save_data);
+      testing.expectEqual([
+        { brand: 'Google Chrome', version: '159' },
+        { brand: 'Not/A)Brand', version: '8' },
+        { brand: 'Chromium', version: '159' },
+      ], data.brands);
+    });
+  }
+</script>

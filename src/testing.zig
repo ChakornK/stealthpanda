@@ -335,6 +335,10 @@ pub var test_browser: Browser = undefined;
 var test_notification: *Notification = undefined;
 pub var test_session: *Session = undefined;
 
+// Fixture pages read this flag to tell the test runner from a real browser;
+// the user agent can't identify it once the browser presents as Chrome.
+const runner_marker = "globalThis.__lp_test_runner = true;";
+
 const WEB_API_TEST_ROOT = "src/browser/tests/";
 const HtmlRunnerOpts = struct {
     timeout_ms: u32 = 2000,
@@ -362,12 +366,16 @@ pub fn waitForFrame() !void {
 pub fn htmlRunner(comptime path: []const u8, opts: HtmlRunnerOpts) !void {
     defer reset();
 
-    var inject_scripts: [1][]const u8 = undefined;
+    var inject_scripts: [2][]const u8 = undefined;
+    var inject_count: usize = 0;
+    inject_scripts[inject_count] = runner_marker;
+    inject_count += 1;
     if (opts.inject_script) |script| {
-        inject_scripts[0] = script;
-        test_session.inject_scripts = inject_scripts[0..1];
+        inject_scripts[inject_count] = script;
+        inject_count += 1;
     }
-    defer test_session.inject_scripts = &.{};
+    test_session.inject_scripts = inject_scripts[0..inject_count];
+    defer test_session.inject_scripts = &.{runner_marker};
 
     test_session.load_resources = opts.load_resources;
     defer test_session.load_resources = .{
@@ -683,6 +691,7 @@ test "tests:beforeAll" {
     errdefer test_notification.deinit();
 
     test_session = try test_browser.newSession(test_notification);
+    test_session.inject_scripts = &.{runner_marker};
 
     // need to wait for the server to be listening, else tests will fail because
     // they aren't able to connect.

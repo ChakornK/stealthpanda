@@ -370,7 +370,7 @@ test "cdp.log: entries go to the sessions that enabled the domain" {
 }
 
 test "cdp.log: a refused override is reported to the session that sent it" {
-    testing.expectLog(&.{ .cdp, .cdp, .cdp });
+    testing.silenceLog(&.{.cdp});
     var ctx = try testing.context();
     defer ctx.deinit();
     const bc = try ctx.loadBrowserContext(.{ .id = "BID-LOG", .target_id = "FID-0000000LOG".*, .session_id = "SID-LOG" });
@@ -388,12 +388,9 @@ test "cdp.log: a refused override is reported to the session that sent it" {
     try ctx.expectSentResult(null, .{ .id = 6 });
 
     const entries = try sentEntries(&ctx, "SID-LOG");
-    try testing.expectEqual(4, entries.len);
+    try testing.expectEqual(1, entries.len);
     const texts = [_][]const u8{
-        "User agent override ignored: it must not contain Mozilla.",
-        "User agent override ignored: it must not contain Mozilla.",
         "Time zone override ignored: the browser was not started with --cdp-allow-timezone-override.",
-        "User-Agent header ignored: it must not contain Mozilla.",
     };
     for (entries, texts) |entry, text| {
         try testing.expectEqualSlices(u8, "other", entry.get("source").?.string);
@@ -408,7 +405,7 @@ test "cdp.log: a refused override is reported to the session that sent it" {
 }
 
 test "cdp.log: an override that is applied, or a session without Log, gets no entry" {
-    testing.expectLog(&.{ .cdp, .cdp });
+    testing.expectLog(&.{});
     var ctx = try testing.context();
     defer ctx.deinit();
     _ = try ctx.loadBrowserContext(.{ .id = "BID-LOG", .target_id = "FID-0000000LOG".*, .session_id = "SID-LOG" });

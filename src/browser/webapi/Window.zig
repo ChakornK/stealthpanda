@@ -53,6 +53,7 @@ const Element = @import("Element.zig");
 const CSSStyleProperties = @import("css/CSSStyleProperties.zig");
 const CustomElementRegistry = @import("CustomElementRegistry.zig");
 const Selection = @import("Selection.zig");
+const Chrome = @import("Chrome.zig");
 const Timers = @import("Timers.zig");
 const Scheduler = @import("Scheduler.zig");
 const global_event_handlers = @import("global_event_handlers.zig");
@@ -76,6 +77,7 @@ _css: CSS = .init,
 _crypto: Crypto = .init,
 _console: Console = .init,
 _navigator: Navigator = .init,
+_chrome: Chrome = .{},
 _model_context: ?*ModelContext = null,
 _screen: *Screen,
 _visual_viewport: *VisualViewport,
@@ -269,6 +271,10 @@ fn setPageYOffset(self: *Window, value: js.Value) void {
 
 fn getNavigator(self: *Window) *Navigator {
     return &self._navigator;
+}
+
+pub fn getChrome(self: *Window) *Chrome {
+    return &self._chrome;
 }
 
 fn getScheduler(self: *Window) *Scheduler {

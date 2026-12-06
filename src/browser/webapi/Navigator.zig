@@ -17,7 +17,6 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 const std = @import("std");
-const builtin = @import("builtin");
 
 const js = @import("../js/js.zig");
 const URL = @import("../URL.zig");
@@ -30,6 +29,7 @@ const Permissions = @import("Permissions.zig");
 const ModelContext = @import("ModelContext.zig");
 const StorageManager = @import("StorageManager.zig");
 const NavigatorUAData = @import("NavigatorUAData.zig");
+const NetworkInformation = @import("NetworkInformation.zig");
 const Geolocation = @import("geolocation/Geolocation.zig");
 const ServiceWorkerContainer = @import("ServiceWorkerContainer.zig");
 const LockManager = @import("LockManager.zig");
@@ -50,6 +50,9 @@ comptime {
     }
 }
 
+// Keeps the navigator's identity map anchor distinct from its embedded
+// objects, whose pointers would otherwise equal its own address.
+_anchor: u128 = 0,
 _plugins: PluginArray = .{},
 _mime_types: MimeTypeArray = .{},
 _permissions: Permissions = .{},
@@ -59,6 +62,7 @@ _ua_data: NavigatorUAData = .{},
 _service_worker: ?*ServiceWorkerContainer = null,
 _locks: ?*LockManager = null,
 _clipboard: ?*Clipboard = null,
+_connection: ?*NetworkInformation = null,
 _beacon_bytes: ?*usize = null,
 
 pub const init: Navigator = .{};
@@ -83,12 +87,9 @@ pub fn getAppCodeName(_: *const Navigator) []const u8 {
     return "Mozilla";
 }
 
-pub fn getAppVersion(_: *const Navigator) []const u8 {
-    return switch (builtin.target.os.tag) {
-        .macos => "5.0 (Macintosh)",
-        .windows => "5.0 (Windows)",
-        else => "5.0 (X11)",
-    };
+pub fn getAppVersion(self: *const Navigator, exec: *const Execution) []const u8 {
+    const ua = self.getUserAgent(exec);
+    return if (std.mem.startsWith(u8, ua, "Mozilla/")) ua["Mozilla/".len..] else ua;
 }
 
 pub fn getLanguage(self: *const Navigator, exec: *const Execution) []const u8 {
@@ -117,34 +118,27 @@ fn getMaxTouchPoints(_: *const Navigator) u32 {
 }
 
 pub fn getVendor(_: *const Navigator) []const u8 {
-    return "";
+    return "Google Inc.";
 }
 
 pub fn getProduct(_: *const Navigator) []const u8 {
     return "Gecko";
 }
 
+pub fn getProductSub(_: *const Navigator) []const u8 {
+    return "20030107";
+}
+
+pub fn getVendorSub(_: *const Navigator) []const u8 {
+    return "";
+}
+
 fn getWebdriver(_: *const Navigator) bool {
     return false;
 }
 
-// Default to false: per https://w3c.github.io/gpc/#javascript-property the
-// signal reflects an explicit user preference, and none is configured here.
-// Firefox defaults to false; Chrome doesn't expose the property. Returning
-// true made GPC-compliant consent managers treat every page load as "reject
-// tracking" and skip their consent UI entirely.
-pub fn getGlobalPrivacyControl(_: *const Navigator) bool {
-    return false;
-}
-
 pub fn getPlatform(_: *const Navigator) []const u8 {
-    return switch (builtin.target.os.tag) {
-        .macos => "MacIntel",
-        .windows => "Win32",
-        .linux => "Linux x86_64",
-        .freebsd => "FreeBSD",
-        else => "Unknown",
-    };
+    return "Win32";
 }
 
 /// Returns whether Java is enabled (always false)
@@ -210,7 +204,12 @@ fn getPlugins(self: *Navigator) *PluginArray {
 }
 
 fn getMimeTypes(self: *Navigator) *MimeTypeArray {
+    self._mime_types.bind(&self._plugins);
     return &self._mime_types;
+}
+
+fn getPdfViewerEnabled(_: *const Navigator) bool {
+    return true;
 }
 
 fn getPermissions(self: *Navigator) *Permissions {
@@ -250,6 +249,15 @@ fn getClipboard(self: *Navigator, exec: *Execution) !*Clipboard {
     }
     const c = try exec._factory.eventTarget(Clipboard{ ._proto = undefined });
     self._clipboard = c;
+    return c;
+}
+
+fn getConnection(self: *Navigator, exec: *Execution) !*NetworkInformation {
+    if (self._connection) |c| {
+        return c;
+    }
+    const c = try exec._factory.eventTarget(NetworkInformation{ ._proto = undefined });
+    self._connection = c;
     return c;
 }
 
@@ -361,9 +369,10 @@ pub const JsApi = struct {
     pub const maxTouchPoints = bridge.accessor(Navigator.getMaxTouchPoints, null, .{});
     pub const vendor = bridge.accessor(Navigator.getVendor, null, .{});
     pub const product = bridge.accessor(Navigator.getProduct, null, .{});
+    pub const productSub = bridge.accessor(Navigator.getProductSub, null, .{});
+    pub const vendorSub = bridge.accessor(Navigator.getVendorSub, null, .{});
     pub const webdriver = bridge.accessor(Navigator.getWebdriver, null, .{});
     pub const doNotTrack = bridge.accessor(Navigator.getDoNotTrack, null, .{});
-    pub const globalPrivacyControl = bridge.accessor(Navigator.getGlobalPrivacyControl, null, .{});
 
     pub const javaEnabled = bridge.function(Navigator.javaEnabled, .{});
     pub const sendBeacon = bridge.function(Navigator.sendBeacon, .{});
@@ -372,9 +381,11 @@ pub const JsApi = struct {
     pub const serviceWorker = bridge.accessor(Navigator.getServiceWorker, null, .{});
     pub const locks = bridge.accessor(Navigator.getLocks, null, .{});
     pub const clipboard = bridge.accessor(Navigator.getClipboard, null, .{});
+    pub const connection = bridge.accessor(Navigator.getConnection, null, .{});
     pub const userAgentData = bridge.accessor(Navigator.getUserAgentData, null, .{});
     pub const plugins = bridge.accessor(Navigator.getPlugins, null, .{});
     pub const mimeTypes = bridge.accessor(Navigator.getMimeTypes, null, .{});
+    pub const pdfViewerEnabled = bridge.accessor(Navigator.getPdfViewerEnabled, null, .{});
     pub const geolocation = bridge.accessor(Navigator.getGeolocation, null, .{});
     pub const modelContext = bridge.accessor(Navigator.getModelContext, null, .{});
     pub const registerProtocolHandler = bridge.function(Navigator.registerProtocolHandler, .{});

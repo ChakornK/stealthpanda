@@ -16,7 +16,7 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! The no-op WebGL behind `--experimental-features webgl`. Every call
+//! The no-op WebGL behind every `getContext('webgl')`. Every call
 //! succeeds and draws nothing: shaders compile, programs link, framebuffers
 //! are complete. Renderers that have no fallback for a null context (Skia,
 //! for Compose for Web) then run, and their accessibility trees carry the
@@ -46,9 +46,10 @@ pub const WebGLTransformFeedback = Object("WebGLTransformFeedback");
 pub const WebGLVertexArrayObject = Object("WebGLVertexArrayObject");
 
 pub const object_types = [_]type{
-    WebGLBuffer,  WebGLFramebuffer, WebGLProgram,           WebGLRenderbuffer,
-    WebGLShader,  WebGLTexture,     WebGLUniformLocation,   WebGLQuery,
-    WebGLSampler, WebGLSync,        WebGLTransformFeedback, WebGLVertexArrayObject,
+    WebGLBuffer,       WebGLFramebuffer, WebGLProgram,           WebGLRenderbuffer,
+    WebGLShader,       WebGLTexture,     WebGLUniformLocation,   WebGLQuery,
+    WebGLSampler,      WebGLSync,        WebGLTransformFeedback, WebGLVertexArrayObject,
+    DebugRendererInfo,
 };
 
 fn Object(comptime class_name: [:0]const u8) type {
@@ -69,6 +70,28 @@ fn Object(comptime class_name: [:0]const u8) type {
         };
     };
 }
+
+pub const DebugRendererInfo = struct {
+    // Factory-allocated objects need distinct addresses: two zero-sized ones
+    // would share an address, and the identity map would conflate them.
+    _anchor: bool = false,
+
+    pub const UNMASKED_VENDOR_WEBGL: u32 = 0x9245;
+    pub const UNMASKED_RENDERER_WEBGL: u32 = 0x9246;
+
+    pub const JsApi = struct {
+        pub const bridge = js.Bridge(DebugRendererInfo);
+
+        pub const Meta = struct {
+            pub const name = "WEBGL_debug_renderer_info";
+            pub var class_id: bridge.ClassId = undefined;
+            pub const empty_with_no_proto = true;
+        };
+
+        pub const UNMASKED_VENDOR_WEBGL = bridge.property(DebugRendererInfo.UNMASKED_VENDOR_WEBGL, .{ .template = false, .readonly = true });
+        pub const UNMASKED_RENDERER_WEBGL = bridge.property(DebugRendererInfo.UNMASKED_RENDERER_WEBGL, .{ .template = false, .readonly = true });
+    };
+};
 
 pub const Version = enum { webgl1, webgl2 };
 
@@ -220,15 +243,88 @@ pub const default_caps: Caps = .initOne(.dither);
 
 pub fn Methods(comptime Self: type, comptime version: Version) type {
     return struct {
-        const vendor = "Lightpanda";
-        const renderer = "Lightpanda (no-op WebGL)";
+        const vendor = "WebKit";
+        const renderer = "WebKit WebGL";
+        const unmasked_vendor = "Google Inc. (NVIDIA)";
+        const unmasked_renderer = "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)";
         const gl_version = switch (version) {
-            .webgl1 => "WebGL 1.0 (Lightpanda no-op)",
-            .webgl2 => "WebGL 2.0 (Lightpanda no-op)",
+            .webgl1 => "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+            .webgl2 => "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
         };
         const glsl_version = switch (version) {
-            .webgl1 => "WebGL GLSL ES 1.0 (Lightpanda no-op)",
-            .webgl2 => "WebGL GLSL ES 3.00 (Lightpanda no-op)",
+            .webgl1 => "WebGL GLSL ES 1.0 (OpenGL ES GLSL ES 1.0 Chromium)",
+            .webgl2 => "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+        };
+        // Chrome's WebGL extension lists, in the order it reports them.
+        const supported_extensions: []const []const u8 = switch (version) {
+            .webgl1 => &[_][]const u8{
+                "ANGLE_instanced_arrays",
+                "EXT_blend_minmax",
+                "EXT_clip_control",
+                "EXT_color_buffer_half_float",
+                "EXT_depth_clamp",
+                "EXT_float_blend",
+                "EXT_frag_depth",
+                "EXT_polygon_offset_clamp",
+                "EXT_shader_texture_lod",
+                "EXT_texture_compression_bptc",
+                "EXT_texture_compression_rgtc",
+                "EXT_texture_filter_anisotropic",
+                "EXT_texture_mirror_clamp_to_edge",
+                "EXT_sRGB",
+                "OES_element_index_uint",
+                "OES_fbo_render_mipmap",
+                "OES_standard_derivatives",
+                "OES_texture_float",
+                "OES_texture_float_linear",
+                "OES_texture_half_float",
+                "OES_texture_half_float_linear",
+                "OES_vertex_array_object",
+                "WEBGL_color_buffer_float",
+                "WEBGL_compressed_texture_astc",
+                "WEBGL_compressed_texture_etc",
+                "WEBGL_compressed_texture_etc1",
+                "WEBGL_compressed_texture_s3tc",
+                "WEBGL_compressed_texture_s3tc_srgb",
+                "WEBGL_debug_renderer_info",
+                "WEBGL_debug_shaders",
+                "WEBGL_depth_texture",
+                "WEBGL_draw_buffers",
+                "WEBGL_lose_context",
+                "WEBGL_multi_draw",
+                "WEBGL_polygon_mode",
+            },
+            .webgl2 => &[_][]const u8{
+                "EXT_clip_control",
+                "EXT_color_buffer_float",
+                "EXT_color_buffer_half_float",
+                "EXT_conservative_depth",
+                "EXT_depth_clamp",
+                "EXT_float_blend",
+                "EXT_polygon_offset_clamp",
+                "EXT_texture_compression_bptc",
+                "EXT_texture_compression_rgtc",
+                "EXT_texture_filter_anisotropic",
+                "EXT_texture_mirror_clamp_to_edge",
+                "NV_shader_noperspective_interpolation",
+                "OES_draw_buffers_indexed",
+                "OES_sample_variables",
+                "OES_shader_multisample_interpolation",
+                "OES_texture_float_linear",
+                "OVR_multiview2",
+                "WEBGL_clip_cull_distance",
+                "WEBGL_compressed_texture_astc",
+                "WEBGL_compressed_texture_etc",
+                "WEBGL_compressed_texture_etc1",
+                "WEBGL_compressed_texture_s3tc",
+                "WEBGL_compressed_texture_s3tc_srgb",
+                "WEBGL_debug_renderer_info",
+                "WEBGL_debug_shaders",
+                "WEBGL_lose_context",
+                "WEBGL_multi_draw",
+                "WEBGL_polygon_mode",
+                "WEBGL_stencil_texturing",
+            },
         };
 
         pub fn noop(_: *const Self) void {}
@@ -261,8 +357,10 @@ pub fn Methods(comptime Self: type, comptime version: Version) type {
 
         pub fn getParameter(self: *const Self, pname: u32, exec: *const js.Execution) !Value {
             switch (pname) {
-                0x1F00, 0x9245 => return .{ .string = vendor }, // VENDOR, UNMASKED_VENDOR_WEBGL
-                0x1F01, 0x9246 => return .{ .string = renderer }, // RENDERER, UNMASKED_RENDERER_WEBGL
+                0x1F00 => return .{ .string = vendor }, // VENDOR
+                0x1F01 => return .{ .string = renderer }, // RENDERER
+                0x9245 => return .{ .string = unmasked_vendor }, // UNMASKED_VENDOR_WEBGL
+                0x9246 => return .{ .string = unmasked_renderer }, // UNMASKED_RENDERER_WEBGL
                 0x1F02 => return .{ .string = gl_version },
                 0x8B8C => return .{ .string = glsl_version },
                 0x0D3A => return .{ .int32 = .{ .values = &.{ 16384, 16384 } } }, // MAX_VIEWPORT_DIMS
@@ -390,6 +488,31 @@ pub fn Methods(comptime Self: type, comptime version: Version) type {
             return null;
         }
 
+        pub fn getExtension(_: *const Self, name: []const u8, exec: *const js.Execution) !?js.Object {
+            if (!isSupportedExtension(name)) {
+                return null;
+            }
+            const local = exec.js.local.?;
+            if (std.ascii.eqlIgnoreCase(name, "WEBGL_debug_renderer_info")) {
+                const info = try exec._factory.create(DebugRendererInfo{});
+                return try local.mapZigInstanceToJs(null, info);
+            }
+            return local.newObject();
+        }
+
+        fn isSupportedExtension(name: []const u8) bool {
+            inline for (supported_extensions) |extension| {
+                if (std.ascii.eqlIgnoreCase(name, extension)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        pub fn getSupportedExtensions(_: *const Self) []const []const u8 {
+            return supported_extensions;
+        }
+
         pub fn no(_: *const Self) bool {
             return false;
         }
@@ -468,9 +591,5 @@ pub fn Methods(comptime Self: type, comptime version: Version) type {
 
 const testing = @import("../../../testing.zig");
 test "WebApi: WebGL" {
-    try testing.htmlRunner("canvas/webgl.html", .{ .experimental_features = .{ .webgl = true } });
-}
-
-test "WebApi: WebGL disabled" {
-    try testing.htmlRunner("canvas/webgl_disabled.html", .{});
+    try testing.htmlRunner("canvas/webgl.html", .{});
 }

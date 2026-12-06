@@ -40,6 +40,7 @@ const ModelContext = @import("ModelContext.zig");
 const Performance = @import("Performance.zig");
 const Permissions = @import("Permissions.zig");
 const Notification = @import("Notification.zig");
+const NetworkInformation = @import("NetworkInformation.zig");
 const PaymentRequest = @import("payment/PaymentRequest.zig");
 const PaymentResponse = @import("payment/PaymentResponse.zig");
 const SharedWorker = @import("SharedWorker.zig");
@@ -108,6 +109,7 @@ pub const Type = enum(u8) {
     model_context,
     navigation,
     navigation_history_entry,
+    network_information,
     node,
     notification,
     offscreen_canvas,
@@ -159,6 +161,7 @@ pub fn Subtype(comptime tag: Type) type {
         .model_context => ModelContext,
         .navigation => Navigation,
         .navigation_history_entry => NavigationHistoryEntry,
+        .network_information => NetworkInformation,
         .node => Node,
         .notification => Notification,
         .offscreen_canvas => OffscreenCanvas,
@@ -447,6 +450,7 @@ pub fn format(self: *EventTarget, writer: *std.Io.Writer) !void {
         .text_track_cue => writer.writeAll("<TextTrackCue>"),
         .text_track_list => writer.writeAll("<TextTrackList>"),
         .navigation => writer.writeAll("<Navigation>"),
+        .network_information => writer.writeAll("<NetworkInformation>"),
         .screen => writer.writeAll("<Screen>"),
         .screen_orientation => writer.writeAll("<ScreenOrientation>"),
         .visual_viewport => writer.writeAll("<VisualViewport>"),
@@ -491,6 +495,7 @@ pub fn toString(self: *EventTarget) []const u8 {
         .model_context => return "[object ModelContext]",
         .navigation => return "[object Navigation]",
         .navigation_history_entry => return "[object NavigationHistoryEntry]",
+        .network_information => return "[object NetworkInformation]",
         .node => return "[object Node]",
         .notification => return "[object Notification]",
         .offscreen_canvas => return "[object OffscreenCanvas]",

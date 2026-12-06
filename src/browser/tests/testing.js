@@ -332,7 +332,9 @@
     }
   }
 
-  const IS_TEST_RUNNER = window.navigator.userAgent.startsWith("Lightpanda/");
+  // The runner injects this flag before page scripts; the user agent can't
+  // identify it once the browser presents as Chrome.
+  const IS_TEST_RUNNER = window.__lp_test_runner === true;
 
   window.testing = {
     fail: fail,

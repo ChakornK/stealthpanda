@@ -38,6 +38,14 @@ onmessage = async function(event) {
       storage_quota: estimate.quota,
       storage_usage: estimate.usage,
 
+      // NetworkInformation
+      has_connection: navigator.connection != null,
+      connection_is_target: typeof NetworkInformation === 'function' && navigator.connection instanceof NetworkInformation,
+      connection_effective_type: navigator.connection.effectiveType,
+      connection_rtt: navigator.connection.rtt,
+      connection_downlink: navigator.connection.downlink,
+      connection_save_data: navigator.connection.saveData,
+
       // NavigatorUAData
       has_ua_data: ua != null,
       ua_high_entropy_arch: high_entropy ? high_entropy.architecture : null,
@@ -48,6 +56,8 @@ onmessage = async function(event) {
       no_model_context: navigator.modelContext === undefined,
       no_send_beacon: navigator.sendBeacon === undefined,
       no_cookie_enabled: navigator.cookieEnabled === undefined,
+      no_vendor: navigator.vendor === undefined,
+      no_global_privacy_control: navigator.globalPrivacyControl === undefined,
     };
     postMessage({ ok: true, results });
   } catch (e) {

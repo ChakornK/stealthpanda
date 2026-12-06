@@ -163,7 +163,7 @@ fn isForbiddenRequestHeader(name: []const u8, value: []const u8) bool {
         .{"referer"},                        .{"set-cookie"},
         .{"te"},                             .{"trailer"},
         .{"transfer-encoding"},              .{"upgrade"},
-        .{"via"},
+        .{"user-agent"},                     .{"via"},
     });
     if (forbidden.has(name)) {
         return true;

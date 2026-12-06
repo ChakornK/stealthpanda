@@ -88,9 +88,6 @@ fn getContext(self: *OffscreenCanvas, context_type: []const u8, exec: *Execution
 
     const version = Canvas.webglVersion(context_type) orelse return null;
     exec.page.status.noteUnsupported(.webgl);
-    if (exec.page.session.experimental_features.webgl == false) {
-        return null;
-    }
     self._cached = switch (version) {
         .webgl1 => .{ .webgl = try exec._factory.create(WebGLRenderingContext{ ._canvas = .{ .offscreen = self } }) },
         .webgl2 => .{ .webgl2 = try exec._factory.create(WebGL2RenderingContext{ ._canvas = .{ .offscreen = self } }) },

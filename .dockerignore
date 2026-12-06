@@ -1,0 +1,4 @@
+.git
+.zig-cache
+.lp-cache
+zig-out

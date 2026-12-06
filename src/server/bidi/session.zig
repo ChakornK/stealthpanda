@@ -75,8 +75,8 @@ fn new(cmd: *BiDi.Command) !void {
 
 pub const Capabilities = struct {
     acceptInsecureCerts: bool = false,
-    browserName: []const u8 = "Lightpanda",
-    browserVersion: []const u8 = lp.build_config.version,
+    browserName: []const u8 = "chrome",
+    browserVersion: []const u8 = lp.Config.HttpHeaders.chrome_full_version,
     platformName: []const u8 = platform_name,
     setWindowRect: bool = false,
     userAgent: []const u8,

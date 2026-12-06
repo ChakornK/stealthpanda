@@ -25,9 +25,9 @@ ENV PATH="/root/.cargo/bin:${PATH}"
 RUN curl --fail -L --retry 3 --retry-delay 2 -O https://github.com/jedisct1/minisign/releases/download/${MINISIG}/minisign-${MINISIG}-linux.tar.gz && \
     tar xzf minisign-${MINISIG}-linux.tar.gz -C /
 
-# clone lightpanda
-RUN git clone --depth 1 https://github.com/lightpanda-io/browser.git
+# build the fork from this checkout
 WORKDIR /browser
+COPY . .
 
 # install zig
 RUN ZIG=$(grep '\.minimum_zig_version = "' "build.zig.zon" | cut -d'"' -f2) && \

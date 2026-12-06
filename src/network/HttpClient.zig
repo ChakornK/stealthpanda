@@ -494,11 +494,13 @@ pub fn getLanguages(self: *const Client) []const []const u8 {
 }
 
 // Headers _all_ requests include.
-pub fn baselineHeaders(self: *const Client) [4]Transfer.RequestHeader {
+pub fn baselineHeaders(self: *const Client) [5]Transfer.RequestHeader {
     return .{
         .{ .name = "User-Agent", .value = self.getUserAgent() },
-        .{ .name = "Sec-Ch-Ua", .value = lp.Config.HttpHeaders.sec_ch_ua, .source = .fixed },
-        .{ .name = "Sec-Ch-Ua-Full-Version-List", .value = lp.Config.HttpHeaders.sec_ch_ua_full_version_list, .source = .fixed },
+        // The low-entropy client hints Chrome sends on every request.
+        .{ .name = "sec-ch-ua", .value = lp.Config.HttpHeaders.sec_ch_ua, .source = .fixed },
+        .{ .name = "sec-ch-ua-mobile", .value = "?0", .source = .fixed },
+        .{ .name = "sec-ch-ua-platform", .value = "\"Windows\"", .source = .fixed },
         // Omitting Accept-Language triggers bot-protection on some CDNs
         // (Akamai) when Accept-Encoding is present.
         .{ .name = "Accept-Language", .value = self.getAcceptLanguage() },
@@ -1279,6 +1281,12 @@ pub fn setFetchMetadataHeaders(transfer: *Transfer, dest: []const u8) !void {
     else
         .forRequest(req);
     transfer._fetch_site = site;
+
+    // Chrome asks insecure navigations to upgrade, including navigations from
+    // an http document. Fixed so a page can't rewrite it.
+    if (req.request_mode == .navigate) {
+        try transfer.setHeader("Upgrade-Insecure-Requests", "1", .{ .source = .fixed });
+    }
 
     if (URL.isPotentiallyTrustworthy(req.url) == false) {
         var i: usize = 0;
@@ -4435,6 +4443,10 @@ pub const Transfer = struct {
 
     // The client's baseline headers, added to every request at creation.
     fn seedHeaders(self: *Transfer) !void {
+        // Chrome keeps HTTP/1.1 connections alive. WebSocket isn't a Transfer
+        // and sets its own Connection header during the upgrade.
+        try self.addHeader("Connection", "keep-alive", .{ .source = .fixed });
+
         for (self.client.baselineHeaders()) |hdr| {
             try self.addHeader(hdr.name, hdr.value, .{ .source = hdr.source });
         }
@@ -5725,7 +5737,7 @@ test "HttpClient: Transfer.setHeader replaces by case-insensitive name" {
 
     var transfer = testTransfer(arena);
 
-    try transfer.setHeader("User-Agent", "Lightpanda/1.0", .{});
+    try transfer.setHeader("User-Agent", lp.Config.HttpHeaders.chrome_user_agent, .{});
     try transfer.setHeader("X-Twice", "a", .{});
 
     // force a duplicated value manually
@@ -5825,8 +5837,8 @@ test "HttpClient: Transfer header layering" {
 
     var transfer = testTransfer(arena);
 
-    try transfer.setHeader("User-Agent", "Lightpanda/1.0", .{});
-    try transfer.setHeader("Sec-Ch-Ua", "\"Lightpanda\";v=\"1\"", .{ .source = .fixed });
+    try transfer.setHeader("User-Agent", lp.Config.HttpHeaders.chrome_user_agent, .{});
+    try transfer.setHeader("Sec-Ch-Ua", lp.Config.HttpHeaders.sec_ch_ua, .{ .source = .fixed });
     try transfer.setHeader("If-None-Match", "\"author-etag\"", .{ .source = .author });
 
     // a lower layer never takes back a header a higher one owns
@@ -5836,15 +5848,18 @@ test "HttpClient: Transfer header layering" {
     // nothing overrides a fixed header, whatever the layer or mode
     try transfer.setHeader("sec-ch-ua", "\"Chromium\";v=\"140\"", .{ .source = .cdp });
     try transfer.appendHeader("SEC-CH-UA", "\"Chromium\";v=\"140\"", .{ .source = .author });
-    try testing.expectEqual("\"Lightpanda\";v=\"1\"", transfer.findRequestHeader("sec-ch-ua").?);
+    try testing.expectEqual(lp.Config.HttpHeaders.sec_ch_ua, transfer.findRequestHeader("sec-ch-ua").?);
 
-    // an invalid User-Agent never enters the list
-    try transfer.setHeader("user-agent", "Mozilla/5.0", .{ .source = .author });
-    try testing.expectEqual("Lightpanda/1.0", transfer.findRequestHeader("user-agent").?);
+    // a non-printable User-Agent never enters the list
+    try transfer.setHeader("user-agent", "bad\x01ua", .{ .source = .author });
+    try testing.expectEqual(
+        lp.Config.HttpHeaders.chrome_user_agent,
+        transfer.findRequestHeader("user-agent").?,
+    );
 
-    // a valid author User-Agent replaces the default
-    try transfer.setHeader("User-Agent", "MyBot/2.0", .{ .source = .author });
-    try testing.expectEqual("MyBot/2.0", transfer.findRequestHeader("user-agent").?);
+    // an author User-Agent replaces the default
+    try transfer.setHeader("User-Agent", "Mozilla/5.0", .{ .source = .author });
+    try testing.expectEqual("Mozilla/5.0", transfer.findRequestHeader("user-agent").?);
 }
 
 test "HttpClient: Fetch header overrides restore after one hop" {
@@ -6574,6 +6589,7 @@ test "HttpClient: fetch metadata headers" {
         try testing.expectEqual("navigate", transfer.findRequestHeader("sec-fetch-mode").?);
         try testing.expectEqual("?1", transfer.findRequestHeader("sec-fetch-user").?);
         try testing.expectEqual("document", transfer.findRequestHeader("sec-fetch-dest").?);
+        try testing.expectEqual("1", transfer.findRequestHeader("upgrade-insecure-requests").?);
 
         // none sticks across redirects
         transfer.req.url = "https://b.test/";
@@ -6607,6 +6623,7 @@ test "HttpClient: fetch metadata headers" {
         try testing.expectEqual("no-cors", transfer.findRequestHeader("sec-fetch-mode").?);
         try testing.expectEqual(null, transfer.findRequestHeader("sec-fetch-user"));
         try testing.expectEqual("image", transfer.findRequestHeader("sec-fetch-dest").?);
+        try testing.expectEqual(null, transfer.findRequestHeader("upgrade-insecure-requests"));
 
         // an insecure hop drops them
         transfer.req.url = "http://a.test/";

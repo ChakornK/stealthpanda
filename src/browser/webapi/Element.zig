@@ -102,9 +102,8 @@ pub const Namespace = enum(u8) {
     svg,
     mathml,
     xml,
-    // We should keep the original value, but don't.  If this becomes important
-    // consider storing it in a frame lookup, like `_element_class_lists`, rather
-    // that adding a slice directly here (directly in every element).
+    // Outside the HTML, SVG, MathML and XML families. The original URI lives
+    // in `Page.element_namespace_uris`; without an entry there it is unknown.
     unknown,
     null,
 
@@ -114,7 +113,7 @@ pub const Namespace = enum(u8) {
             .svg => "http://www.w3.org/2000/svg",
             .mathml => "http://www.w3.org/1998/Math/MathML",
             .xml => "http://www.w3.org/XML/1998/namespace",
-            .unknown => "http://lightpanda.io/unsupported/namespace",
+            .unknown => null,
             .null => null,
         };
     }

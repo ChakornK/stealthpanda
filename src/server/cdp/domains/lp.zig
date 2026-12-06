@@ -909,10 +909,10 @@ test "cdp.lp: getPageStatus" {
     try testing.expectEqual(null, result.get("navigateError"));
     try testing.expectEqual(1, result.get("jsErrors").?.integer);
 
-    // Two webgl probes, three paint calls; the 2d context itself and its
-    // path setup don't count.
+    // One webgl context (the second probe reuses it), three paint calls; the
+    // 2d context itself and its path setup don't count.
     var unsupported = result.get("unsupported").?.object;
-    try testing.expectEqual(2, unsupported.get("webgl").?.integer);
+    try testing.expectEqual(1, unsupported.get("webgl").?.integer);
     try testing.expectEqual(3, unsupported.get("canvas2d").?.integer);
 
     try testing.expectEqual(0, result.get("missingGlobals").?.array.items.len);
