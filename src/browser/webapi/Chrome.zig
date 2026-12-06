@@ -16,12 +16,12 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-const std = @import("std");
 const lp = @import("lightpanda");
 const js = @import("../js/js.zig");
+const Execution = js.Execution;
 
 pub fn registerTypes() []const type {
-    return &.{ Chrome, ChromeRuntime, ChromeApp, ChromeCsi, ChromeLoadTimes };
+    return &.{ Chrome, ChromeRuntime, ChromeApp };
 }
 
 const Chrome = @This();
@@ -32,8 +32,6 @@ _anchor: u128 = 0,
 _created_at: u64 = 0,
 _runtime: ChromeRuntime = .{},
 _app: ChromeApp = .{},
-_csi: ChromeCsi = .{},
-_load_times: ChromeLoadTimes = .{},
 
 pub fn getRuntime(self: *Chrome) *ChromeRuntime {
     return &self._runtime;
@@ -49,14 +47,38 @@ fn ensureCreatedAt(self: *Chrome) void {
     }
 }
 
-pub fn csi(self: *Chrome) *ChromeCsi {
+pub fn csi(self: *Chrome, exec: *const Execution) !js.Object {
     self.ensureCreatedAt();
-    return &self._csi;
+    const local = exec.js.local.?;
+    const now = lp.datetime.milliTimestamp(.real);
+    const result = local.newObject();
+    _ = try result.set("onloadT", @as(f64, @floatFromInt(self._created_at)), .{});
+    _ = try result.set("startE", @as(f64, @floatFromInt(self._created_at)), .{});
+    _ = try result.set("pageT", @as(f64, @floatFromInt(now - self._created_at)), .{});
+    _ = try result.set("tran", @as(u32, 15), .{});
+    return result;
 }
 
-pub fn loadTimes(self: *Chrome) *ChromeLoadTimes {
+pub fn loadTimes(self: *Chrome, exec: *const Execution) !js.Object {
     self.ensureCreatedAt();
-    return &self._load_times;
+    const local = exec.js.local.?;
+    const requested = @as(f64, @floatFromInt(self._created_at)) / 1000.0;
+    const now = @as(f64, @floatFromInt(lp.datetime.milliTimestamp(.real))) / 1000.0;
+    const result = local.newObject();
+    _ = try result.set("requestTime", requested, .{});
+    _ = try result.set("startLoadTime", requested, .{});
+    _ = try result.set("commitLoadTime", requested, .{});
+    _ = try result.set("finishDocumentLoadTime", now, .{});
+    _ = try result.set("finishLoadTime", now, .{});
+    _ = try result.set("firstPaintTime", now, .{});
+    _ = try result.set("firstPaintAfterLoadTime", @as(f64, 0), .{});
+    _ = try result.set("navigationType", "Other", .{});
+    _ = try result.set("wasFetchedViaSpdy", true, .{});
+    _ = try result.set("wasNpnNegotiated", true, .{});
+    _ = try result.set("npnNegotiatedProtocol", "h2", .{});
+    _ = try result.set("wasAlternateProtocolAvailable", false, .{});
+    _ = try result.set("connectionInfo", "h2", .{});
+    return result;
 }
 
 pub const JsApi = struct {
@@ -90,135 +112,6 @@ const ChromeRuntime = struct {
         pub const connect = bridge.function(ChromeRuntime.connect, .{ .noop = true });
         pub const sendMessage = bridge.function(ChromeRuntime.sendMessage, .{ .noop = true });
         pub const id = bridge.property(null, .{ .template = false });
-    };
-};
-
-const ChromeCsi = struct {
-    _pad: bool = false,
-
-    fn chrome(self: *const ChromeCsi) *const Chrome {
-        return @alignCast(@fieldParentPtr("_csi", self));
-    }
-
-    pub fn getOnloadT(self: *const ChromeCsi) f64 {
-        return @floatFromInt(self.chrome()._created_at);
-    }
-
-    pub fn getStartE(self: *const ChromeCsi) f64 {
-        return @floatFromInt(self.chrome()._created_at);
-    }
-
-    pub fn getPageT(self: *const ChromeCsi) f64 {
-        return @floatFromInt(lp.datetime.milliTimestamp(.real) - self.chrome()._created_at);
-    }
-
-    pub fn getTran(_: *const ChromeCsi) u32 {
-        return 15;
-    }
-
-    pub const JsApi = struct {
-        pub const bridge = js.Bridge(ChromeCsi);
-
-        pub const Meta = struct {
-            pub const name = "ChromeCsi";
-            pub var class_id: bridge.ClassId = undefined;
-        };
-
-        pub const onloadT = bridge.accessor(ChromeCsi.getOnloadT, null, .{});
-        pub const startE = bridge.accessor(ChromeCsi.getStartE, null, .{});
-        pub const pageT = bridge.accessor(ChromeCsi.getPageT, null, .{});
-        pub const tran = bridge.accessor(ChromeCsi.getTran, null, .{});
-    };
-};
-
-const ChromeLoadTimes = struct {
-    _pad: bool = false,
-
-    fn chrome(self: *const ChromeLoadTimes) *const Chrome {
-        return @alignCast(@fieldParentPtr("_load_times", self));
-    }
-
-    fn requestedAt(self: *const ChromeLoadTimes) f64 {
-        return @as(f64, @floatFromInt(self.chrome()._created_at)) / 1000.0;
-    }
-
-    fn now(_: *const ChromeLoadTimes) f64 {
-        return @as(f64, @floatFromInt(lp.datetime.milliTimestamp(.real))) / 1000.0;
-    }
-
-    pub fn getRequestTime(self: *const ChromeLoadTimes) f64 {
-        return self.requestedAt();
-    }
-
-    pub fn getStartLoadTime(self: *const ChromeLoadTimes) f64 {
-        return self.requestedAt();
-    }
-
-    pub fn getCommitLoadTime(self: *const ChromeLoadTimes) f64 {
-        return self.requestedAt();
-    }
-
-    pub fn getFinishDocumentLoadTime(self: *const ChromeLoadTimes) f64 {
-        return self.now();
-    }
-
-    pub fn getFinishLoadTime(self: *const ChromeLoadTimes) f64 {
-        return self.now();
-    }
-
-    pub fn getFirstPaintTime(self: *const ChromeLoadTimes) f64 {
-        return self.now();
-    }
-
-    pub fn getFirstPaintAfterLoadTime(_: *const ChromeLoadTimes) f64 {
-        return 0;
-    }
-
-    pub fn getNavigationType(_: *const ChromeLoadTimes) []const u8 {
-        return "Other";
-    }
-
-    pub fn getWasFetchedViaSpdy(_: *const ChromeLoadTimes) bool {
-        return true;
-    }
-
-    pub fn getWasNpnNegotiated(_: *const ChromeLoadTimes) bool {
-        return true;
-    }
-
-    pub fn getNpnNegotiatedProtocol(_: *const ChromeLoadTimes) []const u8 {
-        return "h2";
-    }
-
-    pub fn getWasAlternateProtocolAvailable(_: *const ChromeLoadTimes) bool {
-        return false;
-    }
-
-    pub fn getConnectionInfo(_: *const ChromeLoadTimes) []const u8 {
-        return "h2";
-    }
-
-    pub const JsApi = struct {
-        pub const bridge = js.Bridge(ChromeLoadTimes);
-
-        pub const Meta = struct {
-            pub const name = "ChromeLoadTimes";
-            pub var class_id: bridge.ClassId = undefined;
-        };
-
-        pub const requestTime = bridge.accessor(ChromeLoadTimes.getRequestTime, null, .{});
-        pub const startLoadTime = bridge.accessor(ChromeLoadTimes.getStartLoadTime, null, .{});
-        pub const commitLoadTime = bridge.accessor(ChromeLoadTimes.getCommitLoadTime, null, .{});
-        pub const finishDocumentLoadTime = bridge.accessor(ChromeLoadTimes.getFinishDocumentLoadTime, null, .{});
-        pub const finishLoadTime = bridge.accessor(ChromeLoadTimes.getFinishLoadTime, null, .{});
-        pub const firstPaintTime = bridge.accessor(ChromeLoadTimes.getFirstPaintTime, null, .{});
-        pub const firstPaintAfterLoadTime = bridge.accessor(ChromeLoadTimes.getFirstPaintAfterLoadTime, null, .{});
-        pub const navigationType = bridge.accessor(ChromeLoadTimes.getNavigationType, null, .{});
-        pub const wasFetchedViaSpdy = bridge.accessor(ChromeLoadTimes.getWasFetchedViaSpdy, null, .{});
-        pub const wasNpnNegotiated = bridge.accessor(ChromeLoadTimes.getWasNpnNegotiated, null, .{});
-        pub const npnNegotiatedProtocol = bridge.accessor(ChromeLoadTimes.getNpnNegotiatedProtocol, null, .{});
-        pub const wasAlternateProtocolAvailable = bridge.accessor(ChromeLoadTimes.getWasAlternateProtocolAvailable, null, .{});
-        pub const connectionInfo = bridge.accessor(ChromeLoadTimes.getConnectionInfo, null, .{});
     };
 };
 
