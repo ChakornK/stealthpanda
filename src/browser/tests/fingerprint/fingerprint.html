@@ -53,6 +53,127 @@
   testing.expectEqual('cannot_run', app.runningState());
 </script>
 
+<script id=chrome_namespace_shape>
+  // The bridge implementation constructors are not globals in Chrome.
+  testing.expectEqual('undefined', typeof Chrome);
+  testing.expectEqual('undefined', typeof ChromeApp);
+  testing.expectEqual(false, 'Chrome' in window);
+  testing.expectEqual(false, 'ChromeApp' in window);
+  testing.expectEqual(false, Object.keys(window).includes('Chrome'));
+  testing.expectEqual(false, Object.keys(window).includes('ChromeApp'));
+  testing.expectEqual(false, Object.getOwnPropertyNames(window).includes('Chrome'));
+  testing.expectEqual(false, Object.getOwnPropertyNames(window).includes('ChromeApp'));
+  testing.expectEqual(true, 'name' in window);
+  testing.expectEqual('', window.name);
+
+  const ownData = (object, key) => {
+    const descriptor = Object.getOwnPropertyDescriptor(object, key);
+    testing.expectEqual('object', typeof descriptor);
+    testing.expectEqual(true, 'value' in descriptor);
+    testing.expectEqual(undefined, descriptor.get);
+    testing.expectEqual(undefined, descriptor.set);
+    testing.expectEqual(true, descriptor.writable);
+    testing.expectEqual(true, descriptor.enumerable);
+    testing.expectEqual(true, descriptor.configurable);
+    return descriptor.value;
+  };
+
+  // chrome is a plain object, not a bridge wrapper.
+  testing.expectEqual(Object.prototype, Object.getPrototypeOf(chrome));
+  testing.expectEqual(['loadTimes', 'csi', 'app'], Object.keys(chrome));
+  testing.expectEqual(['loadTimes', 'csi', 'app'], Object.getOwnPropertyNames(chrome));
+  testing.expectEqual([], Object.getOwnPropertySymbols(chrome));
+  testing.expectEqual(Object, chrome.constructor);
+  testing.expectEqual('[object Object]', chrome.toString());
+  testing.expectEqual('[object Object]', Object.prototype.toString.call(chrome));
+  testing.expectEqual('[object Object]', String(chrome));
+  for (const key of ['loadTimes', 'csi', 'app']) {
+    ownData(chrome, key);
+  }
+
+  // chrome.app is also a plain object with its members as own data properties.
+  const chromeApp = chrome.app;
+  testing.expectEqual(Object.prototype, Object.getPrototypeOf(chromeApp));
+  testing.expectEqual([
+    'isInstalled', 'getDetails', 'getIsInstalled', 'installState',
+    'runningState', 'InstallState', 'RunningState',
+  ], Object.keys(chromeApp));
+  testing.expectEqual([
+    'isInstalled', 'getDetails', 'getIsInstalled', 'installState',
+    'runningState', 'InstallState', 'RunningState',
+  ], Object.getOwnPropertyNames(chromeApp));
+  testing.expectEqual([], Object.getOwnPropertySymbols(chromeApp));
+  testing.expectEqual(Object, chromeApp.constructor);
+  testing.expectEqual('[object Object]', chromeApp.toString());
+  testing.expectEqual('[object Object]', Object.prototype.toString.call(chromeApp));
+  testing.expectEqual(false, ownData(chromeApp, 'isInstalled'));
+  testing.expectEqual(chromeApp, ownData(chrome, 'app'));
+
+  const nativeFunction = (fn, expectedName, hasPrototype) => {
+    testing.expectEqual('function', typeof fn);
+    testing.expectEqual(expectedName, fn.name);
+    testing.expectEqual(0, fn.length);
+    testing.expectEqual(Function.prototype, Object.getPrototypeOf(fn));
+    testing.expectEqual([], Object.keys(fn));
+    testing.expectEqual(
+      hasPrototype ? ['length', 'name', 'prototype'] : ['length', 'name'],
+      Object.getOwnPropertyNames(fn),
+    );
+
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(fn, 'length');
+    testing.expectEqual(false, lengthDescriptor.writable);
+    testing.expectEqual(false, lengthDescriptor.enumerable);
+    testing.expectEqual(true, lengthDescriptor.configurable);
+    testing.expectEqual(0, lengthDescriptor.value);
+
+    const nameDescriptor = Object.getOwnPropertyDescriptor(fn, 'name');
+    testing.expectEqual(false, nameDescriptor.writable);
+    testing.expectEqual(false, nameDescriptor.enumerable);
+    testing.expectEqual(true, nameDescriptor.configurable);
+    testing.expectEqual(expectedName, nameDescriptor.value);
+
+    const prototypeDescriptor = Object.getOwnPropertyDescriptor(fn, 'prototype');
+    if (hasPrototype) {
+      testing.expectEqual('object', typeof prototypeDescriptor);
+      testing.expectEqual(true, prototypeDescriptor.writable);
+      testing.expectEqual(false, prototypeDescriptor.enumerable);
+      testing.expectEqual(false, prototypeDescriptor.configurable);
+      const prototype = prototypeDescriptor.value;
+      testing.expectEqual(Object.prototype, Object.getPrototypeOf(prototype));
+      testing.expectEqual(['constructor'], Object.getOwnPropertyNames(prototype));
+      testing.expectEqual([], Object.keys(prototype));
+      testing.expectEqual([], Object.getOwnPropertySymbols(prototype));
+      const constructorDescriptor = Object.getOwnPropertyDescriptor(prototype, 'constructor');
+      testing.expectEqual(fn, constructorDescriptor.value);
+      testing.expectEqual(true, constructorDescriptor.writable);
+      testing.expectEqual(false, constructorDescriptor.enumerable);
+      testing.expectEqual(true, constructorDescriptor.configurable);
+    } else {
+      testing.expectEqual(undefined, prototypeDescriptor);
+    }
+
+    testing.expectEqual(
+      `function ${expectedName}() { [native code] }`,
+      Function.prototype.toString.call(fn),
+    );
+  };
+
+  nativeFunction(chrome.csi, '', true);
+  nativeFunction(chrome.loadTimes, '', true);
+  for (const name of ['getDetails', 'getIsInstalled', 'installState', 'runningState']) {
+    nativeFunction(ownData(chromeApp, name), name, false);
+  }
+
+  for (const name of ['InstallState', 'RunningState']) {
+    const value = chromeApp[name];
+    testing.expectEqual(Object.prototype, Object.getPrototypeOf(value));
+    testing.expectEqual(Object, value.constructor);
+    testing.expectEqual('[object Object]', Object.prototype.toString.call(value));
+    testing.expectEqual(Object.getOwnPropertyNames(value), Object.keys(value));
+    testing.expectEqual([], Object.getOwnPropertySymbols(value));
+  }
+</script>
+
 <script id=chrome_preload_timings>
   // During parsing the load event hasn't run. Chrome reports zero for the
   // load-relative timings.
@@ -263,6 +384,10 @@
       testing.expectEqual('undefined', data.chrome_type);
       testing.expectEqual(false, data.chrome_in_self);
       testing.expectEqual(true, data.chrome_descriptor_absent);
+      testing.expectEqual('undefined', data.chrome_constructor_type);
+      testing.expectEqual('undefined', data.chrome_app_constructor_type);
+      testing.expectEqual(false, data.chrome_constructor_in_self);
+      testing.expectEqual(false, data.chrome_app_constructor_in_self);
       testing.expectEqual(navigator.userAgent, data.user_agent);
       testing.expectEqual(false, data.user_agent.includes('Lightpanda'));
       testing.expectEqual(undefined, data.vendor);
