@@ -49,6 +49,9 @@ comptime {
     }
 }
 
+// Keeps the navigator's identity map anchor distinct from its embedded
+// objects, whose pointers would otherwise equal its own address.
+_anchor: u128 = 0,
 _plugins: PluginArray = .{},
 _mime_types: MimeTypeArray = .{},
 _permissions: Permissions = .{},
@@ -199,7 +202,12 @@ fn getPlugins(self: *Navigator) *PluginArray {
 }
 
 fn getMimeTypes(self: *Navigator) *MimeTypeArray {
+    self._mime_types.bind(&self._plugins);
     return &self._mime_types;
+}
+
+fn getPdfViewerEnabled(_: *const Navigator) bool {
+    return true;
 }
 
 fn getPermissions(self: *Navigator) *Permissions {
@@ -364,6 +372,7 @@ pub const JsApi = struct {
     pub const userAgentData = bridge.accessor(Navigator.getUserAgentData, null, .{});
     pub const plugins = bridge.accessor(Navigator.getPlugins, null, .{});
     pub const mimeTypes = bridge.accessor(Navigator.getMimeTypes, null, .{});
+    pub const pdfViewerEnabled = bridge.accessor(Navigator.getPdfViewerEnabled, null, .{});
     pub const geolocation = bridge.accessor(Navigator.getGeolocation, null, .{});
     pub const modelContext = bridge.accessor(Navigator.getModelContext, null, .{});
     pub const registerProtocolHandler = bridge.function(Navigator.registerProtocolHandler, .{});

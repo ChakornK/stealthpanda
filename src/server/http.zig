@@ -1105,7 +1105,6 @@ pub fn buildJSONVersionResponse(app: *const App, ws_url: []const u8) ![]const u8
         "\"Browser\": \"Chrome/159.0.0.0\", " ++
         "\"Protocol-Version\": \"1.3\", " ++
         "\"User-Agent\": \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36\", " ++
-        "\"Lightpanda-Version\": \"" ++ lp.build_config.version ++ "\", " ++
         "\"webSocketDebuggerUrl\": {f}" ++
         "}}";
     // A unix socket path is user input: escape it.

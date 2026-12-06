@@ -53,6 +53,7 @@ const Element = @import("Element.zig");
 const CSSStyleProperties = @import("css/CSSStyleProperties.zig");
 const CustomElementRegistry = @import("CustomElementRegistry.zig");
 const Selection = @import("Selection.zig");
+const Chrome = @import("Chrome.zig");
 const Timers = @import("Timers.zig");
 const Scheduler = @import("Scheduler.zig");
 const global_event_handlers = @import("global_event_handlers.zig");
@@ -76,6 +77,7 @@ _css: CSS = .init,
 _crypto: Crypto = .init,
 _console: Console = .init,
 _navigator: Navigator = .init,
+_chrome: Chrome = .{},
 _model_context: ?*ModelContext = null,
 _screen: *Screen,
 _visual_viewport: *VisualViewport,
@@ -269,6 +271,10 @@ fn setPageYOffset(self: *Window, value: js.Value) void {
 
 fn getNavigator(self: *Window) *Navigator {
     return &self._navigator;
+}
+
+fn getChrome(self: *Window) *Chrome {
+    return &self._chrome;
 }
 
 fn getScheduler(self: *Window) *Scheduler {
@@ -1212,6 +1218,7 @@ pub const JsApi = struct {
     pub const window = bridge.accessor(Window.getWindow, null, .{});
     pub const parent = bridge.accessor(Window.getParent, Window.setParent, .{});
     pub const navigator = bridge.accessor(Window.getNavigator, null, .{});
+    pub const chrome = bridge.accessor(Window.getChrome, null, .{});
     pub const scheduler = bridge.accessor(Window.getScheduler, null, .{});
     pub const screen = bridge.accessor(Window.getScreen, Window.setScreen, .{});
     pub const visualViewport = bridge.accessor(Window.getVisualViewport, Window.setVisualViewport, .{});

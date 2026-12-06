@@ -16,52 +16,68 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+const std = @import("std");
 const js = @import("../js/js.zig");
 const Frame = @import("../Frame.zig");
 const GenericIterator = @import("collections/iterator.zig").Entry;
+const PluginArray = @import("PluginArray.zig");
 
 pub fn registerTypes() []const type {
-    return &.{ MimeTypeArray, MimeType, ValueIterator };
+    return &.{ MimeTypeArray, ValueIterator };
 }
 
 const MimeTypeArray = @This();
 
-_pad: bool = false,
+// Navigator binds this to its plugin array, so a MIME type's enabledPlugin
+// is the same Plugin object navigator.plugins exposes.
+_plugins: ?*PluginArray = null,
 
-pub fn getAtIndex(_: *const MimeTypeArray, index: usize) ?*MimeType {
-    _ = index;
+pub fn bind(self: *MimeTypeArray, plugins: *PluginArray) void {
+    self._plugins = plugins;
+}
+
+pub fn getLength(_: *const MimeTypeArray) u32 {
+    return 2;
+}
+
+pub fn getAtIndex(self: *const MimeTypeArray, index: usize) ?*PluginArray.MimeType {
+    if (self._plugins) |plugins| {
+        return plugins.mimeTypeAt(index);
+    }
     return null;
 }
 
-pub fn getByName(_: *const MimeTypeArray, name: []const u8) ?*MimeType {
-    _ = name;
+pub fn getByName(self: *const MimeTypeArray, name: []const u8) ?*PluginArray.MimeType {
+    if (std.mem.eql(u8, name, "application/pdf")) {
+        return self.getAtIndex(0);
+    }
+    if (std.mem.eql(u8, name, "text/pdf")) {
+        return self.getAtIndex(1);
+    }
     return null;
 }
 
-// Cannot be constructed, and we currently never return any, so no reason to
-// implement anything on it (for now)
-const MimeType = struct {
-    _pad: bool = false,
+fn hasName(self: *const MimeTypeArray, name: []const u8) !u32 {
+    if (self.getByName(name) == null) {
+        return error.NotHandled;
+    }
+    return js.v8.None;
+}
 
-    pub const JsApi = struct {
-        pub const bridge = js.Bridge(MimeType);
-        pub const Meta = struct {
-            pub const name = "MimeType";
-            pub var class_id: bridge.ClassId = undefined;
-            pub const empty_with_no_proto = true;
-        };
-    };
-};
-
-fn values(_: *const MimeTypeArray, frame: *Frame) !*ValueIterator {
-    return .init(.{}, frame);
+fn values(self: *const MimeTypeArray, frame: *Frame) !*ValueIterator {
+    return .init(.{ .mime_types = self }, frame);
 }
 
 const ValueIterator = GenericIterator(Iterator, null);
 
 const Iterator = struct {
-    pub fn next(_: *Iterator, _: *Frame) ?*MimeType {
-        return null;
+    index: usize = 0,
+    mime_types: *const MimeTypeArray,
+
+    pub fn next(self: *Iterator, _: *Frame) ?*PluginArray.MimeType {
+        const mime_type = self.mime_types.getAtIndex(self.index) orelse return null;
+        self.index += 1;
+        return mime_type;
     }
 };
 
@@ -71,20 +87,14 @@ pub const JsApi = struct {
     pub const Meta = struct {
         pub const name = "MimeTypeArray";
         pub var class_id: bridge.ClassId = undefined;
-        pub const empty_with_no_proto = true;
     };
 
-    pub const length = bridge.property(0, .{ .template = false });
+    pub const length = bridge.accessor(MimeTypeArray.getLength, null, .{});
     pub const @"[int]" = bridge.indexed(MimeTypeArray.getAtIndex, null, .{ .null_as_undefined = true });
-    pub const @"[str]" = bridge.namedIndexed(MimeTypeArray.getByName, null, null, null, struct {
-        fn wrap(_: *const MimeTypeArray, _: []const u8) !u32 {
-            // No MIME type is ever exposed, so there are no named properties.
-            return error.NotHandled;
-        }
-    }.wrap, .{ .null_as_undefined = true });
+    pub const @"[str]" = bridge.namedIndexed(MimeTypeArray.getByName, null, null, null, hasName, .{ .null_as_undefined = true });
 
     pub const item = bridge.function(struct {
-        fn wrap(self: *const MimeTypeArray, index: i32) ?*MimeType {
+        fn wrap(self: *const MimeTypeArray, index: i32) ?*PluginArray.MimeType {
             if (index < 0) {
                 return null;
             }

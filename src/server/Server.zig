@@ -1508,7 +1508,7 @@ test "server: buildJSONVersionResponse" {
     try testing.expect(std.mem.find(u8, res, "\"Browser\": \"Chrome/159.0.0.0\"") != null);
     try testing.expect(std.mem.find(u8, res, "\"Protocol-Version\": \"1.3\"") != null);
     try testing.expect(std.mem.find(u8, res, "\"User-Agent\": \"Mozilla/5.0") != null);
-    try testing.expect(std.mem.find(u8, res, "\"Lightpanda-Version\": \"" ++ lp.build_config.version ++ "\"") != null);
+    try testing.expect(std.mem.find(u8, res, "Lightpanda") == null);
     try testing.expect(std.mem.find(u8, res, "\"webSocketDebuggerUrl\": \"ws://127.0.0.1:9222/\"") != null);
 
     const unix = try http.buildJSONVersionResponse(testing.test_app, "ws+unix:///tmp/a\"b.sock:/");
@@ -1730,8 +1730,8 @@ test "server: bidi session lifecycle" {
         try testing.expectEqual(36, result.get("sessionId").?.string.len);
 
         const capabilities = result.get("capabilities").?.object;
-        try testing.expectEqual("Lightpanda", capabilities.get("browserName").?.string);
-        try testing.expectEqual(lp.build_config.version, capabilities.get("browserVersion").?.string);
+        try testing.expectEqual("chrome", capabilities.get("browserName").?.string);
+        try testing.expectEqual("159.0.0.0", capabilities.get("browserVersion").?.string);
         try testing.expectEqual(false, capabilities.get("acceptInsecureCerts").?.bool);
     }
 
@@ -3108,7 +3108,7 @@ fn postHTTPSession(body: []const u8) !PostedSession {
     try testing.expectEqual(36, id.len);
 
     const capabilities = value.get("capabilities").?.object;
-    try testing.expectEqual("Lightpanda", capabilities.get("browserName").?.string);
+    try testing.expectEqual("chrome", capabilities.get("browserName").?.string);
     return .{ .id = id[0..36].*, .capabilities = capabilities };
 }
 

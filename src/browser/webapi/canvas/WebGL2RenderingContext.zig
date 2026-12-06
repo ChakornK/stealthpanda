@@ -708,7 +708,7 @@ pub const JsApi = struct {
     pub const getBufferSubData = bridge.function(M.noop, .{ .noop = true });
     pub const getContextAttributes = bridge.function(M.getContextAttributes, .{});
     pub const getError = bridge.function(M.zero, .{});
-    pub const getExtension = bridge.function(M.none, .{});
+    pub const getExtension = bridge.function(M.getExtension, .{});
     pub const getFragDataLocation = bridge.function(M.zero, .{});
     pub const getFramebufferAttachmentParameter = bridge.function(M.zero, .{});
     pub const getIndexedParameter = bridge.function(M.none, .{});
@@ -724,7 +724,7 @@ pub const JsApi = struct {
     pub const getShaderParameter = bridge.function(M.getShaderParameter, .{});
     pub const getShaderPrecisionFormat = bridge.function(M.getShaderPrecisionFormat, .{});
     pub const getShaderSource = bridge.function(M.emptyString, .{});
-    pub const getSupportedExtensions = bridge.function(M.emptyList, .{});
+    pub const getSupportedExtensions = bridge.function(M.getSupportedExtensions, .{});
     pub const getSyncParameter = bridge.function(M.getSyncParameter, .{});
     pub const getTexParameter = bridge.function(M.zero, .{});
     pub const getTransformFeedbackVarying = bridge.function(M.none, .{});
