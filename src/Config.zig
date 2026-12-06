@@ -1165,7 +1165,10 @@ pub const WaitUntil = enum {
 /// HTTP header values shared across Http and Client.
 /// Must be initialized with an allocator that outlives all HTTP connections.
 pub const HttpHeaders = struct {
-    pub const chrome_user_agent: [:0]const u8 = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36";
+    pub const chrome_major_version: [:0]const u8 = "159";
+    pub const chrome_full_version: [:0]const u8 = "159.0.0.0";
+
+    pub const chrome_user_agent: [:0]const u8 = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" ++ chrome_full_version ++ " Safari/537.36";
 
     const user_agent_base: [:0]const u8 = chrome_user_agent;
 
@@ -1179,8 +1182,8 @@ pub const HttpHeaders = struct {
     /// HTTP header and navigator.userAgentData.brands derive from this
     /// list, so the two sides cannot drift.
     pub const brands = [_]Brand{
-        .{ .brand = "Google Chrome", .version = "159", .full_version = "159.0.0.0" },
-        .{ .brand = "Chromium", .version = "159", .full_version = "159.0.0.0" },
+        .{ .brand = "Google Chrome", .version = chrome_major_version, .full_version = chrome_full_version },
+        .{ .brand = "Chromium", .version = chrome_major_version, .full_version = chrome_full_version },
         .{ .brand = "Not_A Brand", .version = "24", .full_version = "24.0.0.0" },
     };
 
@@ -1189,15 +1192,6 @@ pub const HttpHeaders = struct {
         for (brands, 0..) |b, i| {
             const sep = if (i == 0) "" else ", ";
             out = out ++ sep ++ "\"" ++ b.brand ++ "\";v=\"" ++ b.version ++ "\"";
-        }
-        break :blk out;
-    };
-
-    pub const sec_ch_ua_full_version_list: [:0]const u8 = blk: {
-        var out: [:0]const u8 = "";
-        for (brands, 0..) |b, i| {
-            const sep = if (i == 0) "" else ", ";
-            out = out ++ sep ++ "\"" ++ b.brand ++ "\";v=\"" ++ b.full_version ++ "\"";
         }
         break :blk out;
     };

@@ -16,7 +16,7 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-const builtin = @import("builtin");
+const std = @import("std");
 
 const Config = @import("../../Config.zig");
 const js = @import("../js/js.zig");
@@ -32,7 +32,7 @@ const Brand = struct {
 };
 
 fn getBrands(_: *const NavigatorUAData) []const Brand {
-    return brandList();
+    return brandList(false);
 }
 
 fn getMobile(_: *const NavigatorUAData) bool {
@@ -50,41 +50,52 @@ pub fn toJSON(_: *const NavigatorUAData) struct {
 } {
     return .{
         .mobile = false,
-        .brands = brandList(),
+        .brands = brandList(false),
         .platform = uaPlatform(),
     };
 }
 
 fn getHighEntropyValues(_: *const NavigatorUAData, hints: []const []const u8, exec: *const Execution) !js.Promise {
-    // This should always return `brands` + `mobile` + `platform` and then whatever
-    // "hints" field is requested (assuming the browser has permission), but it's
-    // also valid to just return everything.
+    const local = exec.js.local.?;
+    const result = local.newObject();
+    _ = try result.set("brands", brandList(false), .{});
+    _ = try result.set("mobile", false, .{});
+    _ = try result.set("platform", uaPlatform(), .{});
 
-    _ = hints;
+    // Chrome returns the requested hints only. Unknown names are ignored.
+    for (hints) |hint| {
+        if (std.mem.eql(u8, hint, "architecture")) {
+            _ = try result.set("architecture", uaArchitecture(), .{});
+        } else if (std.mem.eql(u8, hint, "bitness")) {
+            _ = try result.set("bitness", uaBitness(), .{});
+        } else if (std.mem.eql(u8, hint, "model")) {
+            _ = try result.set("model", "", .{});
+        } else if (std.mem.eql(u8, hint, "platformVersion")) {
+            _ = try result.set("platformVersion", platformVersion(), .{});
+        } else if (std.mem.eql(u8, hint, "uaFullVersion")) {
+            _ = try result.set("uaFullVersion", Config.HttpHeaders.chrome_full_version, .{});
+        } else if (std.mem.eql(u8, hint, "fullVersionList")) {
+            _ = try result.set("fullVersionList", brandList(true), .{});
+        } else if (std.mem.eql(u8, hint, "wow64")) {
+            _ = try result.set("wow64", false, .{});
+        } else if (std.mem.eql(u8, hint, "formFactors")) {
+            _ = try result.set("formFactors", [_][]const u8{"Desktop"}, .{});
+        }
+    }
 
-    const brands = brandList();
-
-    return exec.js.local.?.resolvePromise(.{
-        .brands = brandList(),
-        .mobile = false,
-        .platform = uaPlatform(),
-        .architecture = uaArchitecture(),
-        .bitness = uaBitness(),
-        .model = "",
-        .platformVersion = "",
-        .uaFullVersion = if (brands.len > 0) brands[0].version else "1.0.0.0",
-        .fullVersionList = brands,
-        .wow64 = false,
-        .formFactors = [_][]const u8{"Desktop"},
-    });
+    return local.resolvePromise(result);
 }
 
-fn brandList() []const Brand {
+/// Brands carry the major version; `fullVersionList` carries the full one.
+fn brandList(comptime full_version: bool) []const Brand {
     const out = comptime blk: {
         const src = &Config.HttpHeaders.brands;
         var arr: [src.len]Brand = undefined;
         for (src, 0..) |b, i| {
-            arr[i] = .{ .brand = b.brand, .version = b.full_version };
+            arr[i] = .{
+                .brand = b.brand,
+                .version = if (full_version) b.full_version else b.version,
+            };
         }
         const final = arr;
         break :blk final;
@@ -96,19 +107,18 @@ fn uaPlatform() []const u8 {
     return "Windows";
 }
 
+// The user agent reports Windows x64, whatever the host.
 fn uaArchitecture() []const u8 {
-    return switch (builtin.target.cpu.arch) {
-        .x86, .x86_64 => "x86",
-        .aarch64, .aarch64_be, .arm, .armeb => "arm",
-        else => "",
-    };
+    return "x86";
 }
 
 fn uaBitness() []const u8 {
-    return switch (builtin.target.cpu.arch) {
-        .x86_64, .aarch64, .aarch64_be, .powerpc64, .powerpc64le, .riscv64 => "64",
-        else => "32",
-    };
+    return "64";
+}
+
+/// Matches the `Windows NT 10.0` in the user agent.
+fn platformVersion() []const u8 {
+    return "10.0.0";
 }
 
 pub const JsApi = struct {

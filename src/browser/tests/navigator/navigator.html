@@ -219,7 +219,7 @@
 
   testing.expectEqual(3, navigator.userAgentData.brands.length);
   testing.expectEqual('Google Chrome', navigator.userAgentData.brands[0].brand);
-  testing.expectEqual('159.0.0.0', navigator.userAgentData.brands[0].version);
+  testing.expectEqual('159', navigator.userAgentData.brands[0].version);
 
   testing.diverges('Chrome returns a new object on each read', () => {
     testing.expectEqual(true, navigator.userAgentData === navigator.userAgentData);
@@ -235,21 +235,32 @@
 <script id=userAgentData_highEntropy type=module>
   {
     const state = await testing.async();
-    const p = navigator.userAgentData.getHighEntropyValues(['architecture', 'platformVersion', 'fullVersionList', 'uaFullVersion', 'wow64', 'formFactors']);
+    const p = navigator.userAgentData.getHighEntropyValues(['architecture', 'bitness', 'model', 'platformVersion', 'fullVersionList', 'uaFullVersion', 'wow64', 'formFactors']);
     testing.expectTrue(p instanceof Promise);
     const v = await p;
+    const only = await navigator.userAgentData.getHighEntropyValues(['platformVersion']);
     state.resolve();
 
     await state.done(() => {
       testing.expectEqual(false, v.mobile);
       testing.expectEqual(navigator.userAgentData.platform, v.platform);
       testing.expectEqual(true, Array.isArray(v.brands));
+      testing.expectEqual('159', v.brands[0].version);
       testing.expectEqual(true, Array.isArray(v.fullVersionList));
       testing.expectEqual('Google Chrome', v.fullVersionList[0].brand);
+      testing.expectEqual('159.0.0.0', v.fullVersionList[0].version);
       testing.expectEqual('159.0.0.0', v.uaFullVersion);
+      testing.expectEqual('10.0.0', v.platformVersion);
+      testing.expectEqual('x86', v.architecture);
+      testing.expectEqual('64', v.bitness);
+      testing.expectEqual('', v.model);
       testing.expectEqual(false, v.wow64);
       testing.expectEqual(true, Array.isArray(v.formFactors));
       testing.expectEqual('Desktop', v.formFactors[0]);
+
+      testing.expectEqual('10.0.0', only.platformVersion);
+      testing.expectEqual(false, 'bitness' in only);
+      testing.expectEqual(false, 'uaFullVersion' in only);
     });
   }
 </script>

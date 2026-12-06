@@ -85,8 +85,9 @@ pub fn getAppCodeName(_: *const Navigator) []const u8 {
     return "Mozilla";
 }
 
-pub fn getAppVersion(_: *const Navigator) []const u8 {
-    return "5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36";
+pub fn getAppVersion(self: *const Navigator, exec: *const Execution) []const u8 {
+    const ua = self.getUserAgent(exec);
+    return if (std.mem.startsWith(u8, ua, "Mozilla/")) ua["Mozilla/".len..] else ua;
 }
 
 pub fn getLanguage(self: *const Navigator, exec: *const Execution) []const u8 {
