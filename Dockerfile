@@ -6,6 +6,9 @@ ARG ZIG_MINISIG=RWSGOq2NVecA2UPNdBUZykf1CCb147pkmdtYxgb3Ti+JO/wCYvhbAb/U
 ARG V8=15.5.35.13
 ARG ZIG_V8=v0.6.4
 ARG TARGETPLATFORM
+# Release version stamped into the binary, e.g. 1.2.3; the release workflow
+# strips the tag's leading v. Empty keeps the version from build.zig.zon.
+ARG VERSION
 
 RUN apt-get update -yq && \
     apt-get install -yq --no-install-recommends xz-utils ca-certificates \
@@ -60,7 +63,8 @@ RUN zig build -Doptimize=fast \
 RUN zig build -Doptimize=fast \
     -Dsnapshot_path=../../snapshot.bin \
     -Dprebuilt_v8_path=v8/libc_v8.a \
-    -Dorderfile=orderfile/lightpanda.ld
+    -Dorderfile=orderfile/lightpanda.ld \
+    ${VERSION:+-Dversion="$VERSION"}
 
 FROM debian:stable-slim
 
