@@ -1,4 +1,0 @@
-# Owners are requested as reviewers when a PR touches matching paths.
-
-/.github/scripts/                 @krichprollsch @arrufat
-/.github/trusted-contributors     @karlseguin @krichprollsch @arrufat
