@@ -18,17 +18,17 @@ below), with no change in run duration.
 
 ## How it is applied
 
-- Opt-in via `-Dorderfile=orderfile/lightpanda.ld`; CI passes it for the Linux
-  release artifact and the e2e bench build. Local release builds don't, so
-  they keep the sub-second link. Linux/LLD only (it is an ELF linker script).
+- Opt-in via `-Dorderfile=orderfile/lightpanda.ld`; the Docker image build
+  passes it for the Linux release image. Local release builds don't, so they
+  keep the sub-second link. Linux/LLD only (it is an ELF linker script).
 - The exe and every C library it links are built with
   `-ffunction-sections -fdata-sections` so each function/datum has its own
   input section for the script to address.
 - Patterns that match nothing are ignored by LLD, so a stale script degrades
   gracefully: renamed or removed functions simply fall back into cold `.text`.
   Zig's `__anon_NNN` names (~7% of the patterns) renumber on unrelated
-  changes, so the profile decays a little with every commit; it is
-  regenerated nightly by CI (below).
+  changes, so the profile decays a little with every commit; regenerate it
+  with `orderfile/tools/regen.sh` (below) when that happens.
 - Link-time cost: LLD name-checks every input section against every pattern
   of every input-section description, so the script scopes patterns to their
   object file (`*api.o(...)`). The shipped script covers Zig/Rust/C only
@@ -78,8 +78,8 @@ The script
    seconds and is the same link, bar V8's hot-marked archive coming from
    the previous `v8.txt`, which does not affect whether the script parses).
 
-Whether the new profile is any good is not measured here; the e2e bench's
-`MAX_VmHWM` gate is, on the next push to `main`.
+Whether the new profile is any good is not measured here; run the e2e bench
+and compare its `MAX_VmHWM`.
 
 The profile is a list of resident pages, so every function sharing a 4KB page
 with a hot one is counted as hot. Profiling the *unordered* binary keeps that
@@ -92,9 +92,9 @@ address order of the profile, so functions that run together stay together.
 
 The binary is benched from tmpfs (`RAMDIR`, default `/dev/shm`): on ext4 with
 a recent kernel, large page-cache folios are mapped whole and hide the
-64KB-window behaviour that CI sees. The `x86_64` profile is applied to the
-`aarch64` release too; it carries over as far as the section and symbol
-names coincide, nothing is measured on `aarch64`.
+64KB-window behaviour the benchmark is meant to capture. The `x86_64`
+profile is applied to the `aarch64` release too; it carries over as far as
+the section and symbol names coincide, nothing is measured on `aarch64`.
 
 To look at what is still resident outside the hot sections, run the bench by
 hand and use `pagemap.py` + `nm` on the live process.

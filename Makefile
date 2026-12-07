@@ -38,7 +38,8 @@ endif
 # Building V8 from source takes 10+ minutes. `make download-v8` fetches the
 # matching prebuilt archive from the zig-v8-fork releases instead; build.zig
 # discovers the cached files itself, so the target only fetches. The versions
-# are read from the install action so they can't drift from CI.
+# are read from the install action, the same file build.zig reads to find the
+# prebuilt library.
 #
 # The cache path is keyed on ZIG_V8_TAG as well as the archive name: a
 # zig-v8-fork release keeps the same asset filename across tags (the name

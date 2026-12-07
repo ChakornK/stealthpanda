@@ -25,7 +25,7 @@ The suite is split across processes that run at the same time, each claiming the
 ## Formatting
 
 ```bash
-make fmt    # Exact command CI runs
+make fmt    # Check formatting
 ```
 
 `zig build` depends on the fmt step, so a local build catches drift too.
