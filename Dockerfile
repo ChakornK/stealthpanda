@@ -60,7 +60,17 @@ RUN zig build -Doptimize=fast \
     snapshot_creator -- src/snapshot.bin
 
 # build release
-RUN zig build -Doptimize=fast \
+#
+# Zig defaults to the build host's CPU model, so building on the release runner
+# bakes AVX-512 into the binary and the image dies with SIGILL on any host
+# without it. Build for x86-64-v3 (the AVX2 level) instead; arm64 uses the
+# generic baseline.
+RUN case $TARGETPLATFORM in \
+      "linux/arm64") CPU="baseline" ;; \
+      *) CPU="x86_64_v3" ;; \
+    esac && \
+    zig build -Doptimize=fast \
+    -Dcpu="$CPU" \
     -Dsnapshot_path=../../snapshot.bin \
     -Dprebuilt_v8_path=v8/libc_v8.a \
     -Dorderfile=orderfile/lightpanda.ld \
